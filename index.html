@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#170e0a" />
   <title>ITAMAE BEAT · 3D Kyoto Sushi Slicing Rhythm</title>
-  <link rel="stylesheet" href="css/style.css?v=25" />
+  <link rel="stylesheet" href="css/style.css?v=26" />
 </head>
 <body class="state-ready">
   <main id="portrait-stage" aria-label="Itamae Beat 3D Sushi Counter">
@@ -89,17 +89,23 @@
       </div>
     </section>
 
-    <!-- ERGONOMIC MOBILE THUMB CONTROL BAR (Play State) -->
+    <!-- ERGONOMIC MOBILE THUMB CONTROL BAR (Play State — with live countdown fill & NOW! highlight!) -->
     <nav id="thumb-bar" aria-label="Sushi Slicing Controls">
       <button id="pad-slice" class="thumb-pad" data-action="slice" type="button">
+        <span class="pad-fill"></span>
+        <span class="pad-icon">⇄</span>
         <span class="pad-kicker">SWIPE</span>
         <span class="pad-label">SLICE</span>
       </button>
       <button id="pad-chop" class="thumb-pad" data-action="chop" type="button">
+        <span class="pad-fill"></span>
+        <span class="pad-icon">⬇</span>
         <span class="pad-kicker">TAP</span>
         <span class="pad-label">CHOP</span>
       </button>
       <button id="pad-sear" class="thumb-pad" data-action="sear" type="button">
+        <span class="pad-fill"></span>
+        <span class="pad-icon">▲</span>
         <span class="pad-kicker">HOLD</span>
         <span class="pad-label">ABURI SEAR</span>
       </button>
@@ -137,6 +143,6 @@
     </section>
   </main>
 
-  <script type="module" src="js/game.js?v=25"></script>
+  <script type="module" src="js/game.js?v=26"></script>
 </body>
 </html>
