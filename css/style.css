@@ -189,6 +189,11 @@ body.state-reveal #hud-streak {
   transform: translateX(-50%) scale(1);
 }
 
+#hud-streak.show.pop {
+  transform: translateX(-50%) scale(1.20);
+  border-color: #ffe682;
+}
+
 #streak-num {
   font-size: 14px;
   font-weight: 900;
@@ -348,8 +353,10 @@ body:not(.state-ready) #ready-ui {
 
 #ready-title-wrap {
   text-align: center;
-  padding-top: 6px;
-  text-shadow: 0 3px 16px rgba(0, 0, 0, 0.90);
+  margin: -18px -16px 0;
+  padding: max(22px, env(safe-area-inset-top)) 16px 20px;
+  background: linear-gradient(180deg, rgba(18, 9, 6, 0.88) 0%, rgba(18, 9, 6, 0.56) 62%, rgba(18, 9, 6, 0) 100%);
+  text-shadow: 0 3px 16px rgba(0, 0, 0, 0.92);
 }
 
 .eyebrow {
