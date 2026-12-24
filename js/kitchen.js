@@ -1,20 +1,18 @@
 import * as THREE from '../vendor/three.module.min.js';
 
 function createYanagibaBladeGeometry() {
-  // Authentic curved tapered Japanese Yanagiba sashimi blade profile!
   const s = new THREE.Shape();
-  s.moveTo(0, -0.055);
-  s.lineTo(1.38, -0.055);
-  s.quadraticCurveTo(1.68, -0.048, 1.82, 0.048); // razor-swept tip!
-  s.lineTo(1.56, 0.072);
-  s.lineTo(0, 0.078);
+  s.moveTo(0, -0.052);
+  s.lineTo(1.36, -0.052);
+  s.quadraticCurveTo(1.68, -0.044, 1.84, 0.052);
+  s.lineTo(1.56, 0.078);
+  s.lineTo(0, 0.084);
   s.closePath();
-
   return new THREE.ExtrudeGeometry(s, {
-    depth: 0.018,
+    depth: 0.016,
     bevelEnabled: true,
-    bevelThickness: 0.008,
-    bevelSize: 0.008,
+    bevelThickness: 0.007,
+    bevelSize: 0.007,
     bevelSegments: 2,
   });
 }
@@ -29,44 +27,123 @@ function createLanternBodyGeometry() {
     new THREE.Vector2(0.18, 0.28),
     new THREE.Vector2(0.08, 0.34),
   ];
-  return new THREE.LatheGeometry(pts, 20);
+  return new THREE.LatheGeometry(pts, 22);
 }
 
 function createSasaLeafGeometry() {
-  // Authentic sculpted pointed Japanese Sasa bamboo leaf with normalized 0..1 UVs!
   const s = new THREE.Shape();
   s.moveTo(-0.56, 0);
-  s.quadraticCurveTo(-0.18, 0.22, 0.24, 0.16);
-  s.quadraticCurveTo(0.48, 0.09, 0.62, 0);
-  s.quadraticCurveTo(0.48, -0.09, 0.24, -0.16);
-  s.quadraticCurveTo(-0.18, -0.22, -0.56, 0);
-  const geo = new THREE.ShapeGeometry(s, 18);
+  s.quadraticCurveTo(-0.18, 0.21, 0.24, 0.15);
+  s.quadraticCurveTo(0.48, 0.08, 0.62, 0);
+  s.quadraticCurveTo(0.48, -0.08, 0.24, -0.15);
+  s.quadraticCurveTo(-0.18, -0.21, -0.56, 0);
+  const geo = new THREE.ShapeGeometry(s, 20);
   const pos = geo.attributes.position;
   const uv = geo.attributes.uv;
   for (let i = 0; i < pos.count; i++) {
-    uv.setXY(i, (pos.getX(i) + 0.56) / 1.18, (pos.getY(i) + 0.22) / 0.44);
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    uv.setXY(i, (x + 0.56) / 1.18, (y + 0.21) / 0.42);
+    // Gentle natural upward leaf curl at tip & edges!
+    pos.setZ(i, Math.pow(x * 0.65, 2) * 0.06 + Math.abs(y) * 0.08);
   }
-  uv.needsUpdate = true;
+  geo.computeVertexNormals();
   geo.rotateX(-Math.PI / 2);
   return geo;
 }
 
-function createPillowedFilletGeometry(w = 0.22, h = 0.11, d = 0.48) {
-  // Organic softly domed sashimi/nigiri fillet draped gently like real hand-cut fish!
+// Sculpted Organic Draped Fish Fillet Geometry with normalized 0..1 UVs so Salmon marbling & Ebi stripes map crisply!
+function createDrapedNigiriGeometry(w = 0.215, archH = 0.088, thick = 0.062, len = 0.50) {
   const s = new THREE.Shape();
-  const hw = d * 0.5;
-  s.moveTo(-hw, 0);
-  s.quadraticCurveTo(-hw * 0.96, h, 0, h * 1.18);
-  s.quadraticCurveTo(hw * 0.96, h, hw, 0);
-  s.quadraticCurveTo(0, -0.015, -hw, 0);
+  const hl = len * 0.5;
+  s.moveTo(-hl, 0.01);
+  s.quadraticCurveTo(-hl * 0.55, archH * 0.65, 0, archH * 0.72);
+  s.quadraticCurveTo(hl * 0.55, archH * 0.65, hl, 0.01);
+  s.quadraticCurveTo(hl * 0.96, archH * 0.75 + thick * 0.65, hl * 0.48, archH + thick);
+  s.quadraticCurveTo(0, archH + thick * 1.18, -hl * 0.48, archH + thick);
+  s.quadraticCurveTo(-hl * 0.96, archH * 0.75 + thick * 0.65, -hl, 0.01);
   const geo = new THREE.ExtrudeGeometry(s, {
     depth: w,
     bevelEnabled: true,
-    bevelThickness: 0.014,
+    bevelThickness: 0.018,
+    bevelSize: 0.015,
+    bevelSegments: 3,
+    curveSegments: 18,
+  });
+  geo.translate(0, 0, -w * 0.5);
+  geo.rotateY(Math.PI / 2);
+
+  // Normalize UVs cleanly across the fillet width (X) and curved length (Z) so fish marbling & shrimp stripes shine!
+  geo.computeBoundingBox();
+  const bb = geo.boundingBox;
+  const pos = geo.attributes.position;
+  const uv = geo.attributes.uv;
+  const dx = Math.max(0.001, bb.max.x - bb.min.x);
+  const dz = Math.max(0.001, bb.max.z - bb.min.z);
+  for (let i = 0; i < pos.count; i++) {
+    const u = (pos.getZ(i) - bb.min.z) / dz;
+    const v = (pos.getX(i) - bb.min.x) / dx;
+    uv.setXY(i, u, v);
+  }
+  uv.needsUpdate = true;
+  return geo;
+}
+
+// Softly Rounded Tamago Pillow Geometry with normalized 0..1 UVs!
+function createTamagoGeometry(w = 0.20, h = 0.14, d = 0.44) {
+  const s = new THREE.Shape();
+  const hd = d * 0.5;
+  s.moveTo(-hd + 0.04, 0);
+  s.lineTo(hd - 0.04, 0);
+  s.quadraticCurveTo(hd, 0, hd, 0.045);
+  s.lineTo(hd, h - 0.045);
+  s.quadraticCurveTo(hd, h, hd - 0.05, h);
+  s.lineTo(-hd + 0.05, h);
+  s.quadraticCurveTo(-hd, h, -hd, h - 0.045);
+  s.lineTo(-hd, 0.045);
+  s.quadraticCurveTo(-hd, 0, -hd + 0.04, 0);
+  const geo = new THREE.ExtrudeGeometry(s, {
+    depth: w,
+    bevelEnabled: true,
+    bevelThickness: 0.016,
     bevelSize: 0.014,
     bevelSegments: 3,
-    curveSegments: 16,
   });
+  geo.translate(0, 0, -w * 0.5);
+  geo.rotateY(Math.PI / 2);
+
+  geo.computeBoundingBox();
+  const bb = geo.boundingBox;
+  const pos = geo.attributes.position;
+  const uv = geo.attributes.uv;
+  const dy = Math.max(0.001, bb.max.y - bb.min.y);
+  const dz = Math.max(0.001, bb.max.z - bb.min.z);
+  for (let i = 0; i < pos.count; i++) {
+    uv.setXY(i, (pos.getZ(i) - bb.min.z) / dz, (pos.getY(i) - bb.min.y) / dy);
+  }
+  uv.needsUpdate = true;
+  return geo;
+}
+
+// Snug Contoured Curved Nori Belt wrapping Tamago cleanly (Zero blocky overhang!)
+function createContouredBeltGeometry(w = 0.068, h = 0.20, d = 0.465) {
+  const s = new THREE.Shape();
+  const hd = d * 0.5;
+  const t = 0.014;
+  s.moveTo(-hd, 0);
+  s.lineTo(-hd, h - 0.035);
+  s.quadraticCurveTo(-hd, h, -hd + 0.04, h);
+  s.lineTo(hd - 0.04, h);
+  s.quadraticCurveTo(hd, h, hd, h - 0.035);
+  s.lineTo(hd, 0);
+  s.lineTo(hd - t, 0);
+  s.lineTo(hd - t, h - 0.035);
+  s.quadraticCurveTo(hd - t, h - t, hd - 0.04, h - t);
+  s.lineTo(-hd + 0.04, h - t);
+  s.quadraticCurveTo(-hd + t, h - t, -hd + t, h - 0.035);
+  s.lineTo(-hd + t, 0);
+  s.closePath();
+  const geo = new THREE.ExtrudeGeometry(s, { depth: w, bevelEnabled: false });
   geo.translate(0, 0, -w * 0.5);
   geo.rotateY(Math.PI / 2);
   return geo;
@@ -75,80 +152,140 @@ function createPillowedFilletGeometry(w = 0.22, h = 0.11, d = 0.48) {
 function createTeacupGeometry() {
   const pts = [
     new THREE.Vector2(0.001, 0),
-    new THREE.Vector2(0.13, 0),
+    new THREE.Vector2(0.125, 0),
     new THREE.Vector2(0.165, 0.06),
-    new THREE.Vector2(0.185, 0.24),
-    new THREE.Vector2(0.175, 0.34),
-    new THREE.Vector2(0.155, 0.34),
-    new THREE.Vector2(0.15, 0.06),
+    new THREE.Vector2(0.185, 0.23),
+    new THREE.Vector2(0.172, 0.34),
+    new THREE.Vector2(0.152, 0.34),
+    new THREE.Vector2(0.145, 0.06),
   ];
-  return new THREE.LatheGeometry(pts, 20);
+  return new THREE.LatheGeometry(pts, 22);
 }
+
+function createSakeFlaskGeometry() {
+  const pts = [
+    new THREE.Vector2(0.001, 0),
+    new THREE.Vector2(0.13, 0),
+    new THREE.Vector2(0.19, 0.14),
+    new THREE.Vector2(0.18, 0.30),
+    new THREE.Vector2(0.085, 0.44),
+    new THREE.Vector2(0.068, 0.56),
+    new THREE.Vector2(0.092, 0.64),
+    new THREE.Vector2(0.072, 0.64),
+    new THREE.Vector2(0.055, 0.54),
+  ];
+  return new THREE.LatheGeometry(pts, 22);
+}
+
+function createFlutedDishGeometry() {
+  const pts = [
+    new THREE.Vector2(0.001, 0),
+    new THREE.Vector2(0.15, 0),
+    new THREE.Vector2(0.22, 0.03),
+    new THREE.Vector2(0.24, 0.075),
+    new THREE.Vector2(0.215, 0.075),
+    new THREE.Vector2(0.19, 0.032),
+    new THREE.Vector2(0.001, 0.025),
+  ];
+  return new THREE.LatheGeometry(pts, 24);
+}
+
+// Curated Breathable 9-Slot Michelin Omakase Moritsuke Arrangement (ZERO messy double-stacking!)
+const MICHELIN_SLOTS = [
+  // Front Row: 5 gracefully spaced diagonal Nigiri slots
+  { x: -0.68, y: 0.060, z: 0.20, rotY: 0.32, kind: 'front' },
+  { x: -0.34, y: 0.060, z: 0.18, rotY: 0.26, kind: 'front' },
+  { x: 0.00, y: 0.060, z: 0.16, rotY: 0.22, kind: 'front' },
+  { x: 0.34, y: 0.060, z: 0.18, rotY: 0.18, kind: 'front' },
+  { x: 0.68, y: 0.060, z: 0.20, rotY: 0.14, kind: 'front' },
+  // Back Elevated Tier: 4 stately Maki / Dragon showcase slots on stepped lacquer riser!
+  { x: -0.54, y: 0.125, z: -0.20, rotY: 0.10, kind: 'back' },
+  { x: -0.18, y: 0.125, z: -0.22, rotY: 0.04, kind: 'back' },
+  { x: 0.18, y: 0.125, z: -0.22, rotY: -0.04, kind: 'back' },
+  { x: 0.54, y: 0.125, z: -0.20, rotY: -0.10, kind: 'back' },
+];
 
 export class ItamaeKitchenScene {
   constructor(renderer, textures) {
     this.renderer = renderer;
     this.textures = textures;
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color('#170e0a');
-    this.scene.fog = new THREE.FogExp2('#180f0a', 0.042);
+    this.scene.background = new THREE.Color('#150c09');
+    this.scene.fog = new THREE.FogExp2('#150c09', 0.034);
     this.scene.environment = textures.envMap;
 
-    // 9:16 Portrait-first Kyoto Counter Camera (tuned cleanly in updateCameraAspect)
-    this.camera = new THREE.PerspectiveCamera(42, 390 / 844, 0.1, 40);
-    this.baseCamPos = new THREE.Vector3(0, 4.95, 5.45);
-    this.baseLookAt = new THREE.Vector3(0, 0.35, -0.45);
+    // Cinematic lower ~26-degree Chef's-Eye Kyoto Counter Camera (HUGE 3D depth & silhouette!)
+    this.camera = new THREE.PerspectiveCamera(40, 390 / 844, 0.1, 40);
+    this.baseCamPos = new THREE.Vector3(0, 2.85, 5.25);
+    this.baseLookAt = new THREE.Vector3(0, 0.44, -0.38);
     this.camera.position.copy(this.baseCamPos);
     this.camera.lookAt(this.baseLookAt);
 
-    // Gameplay & animation state
+    // State
     this.course = 1;
     this.comboHeat = 0;
     this.beatPulse = 0;
     this.shakeTime = 0;
     this.shakeAmp = 0;
+    this.camKick = new THREE.Vector3();
     this.boardRecoil = 0;
     this.endingMode = null; // null | 'victory' | 'chaos'
     this.endingTime = 0;
 
-    // Active Hero Ingredient state
+    // Active Hero Ingredient state (slides smoothly onto board!)
     this.currentIngredientType = 'salmon';
     this.ingredientSegments = [];
     this.ingredientSquash = 0;
+    this.ingredientSlideIn = 0;
     this.searAmount = 0;
 
-    // Knife animation state
-    this.knifeAnim = 0; // 0 = idle resting, >0 active swipe/chop
-    this.knifeAnimType = 'slice'; // 'slice' | 'chop' | 'grand'
+    // Knife & 3D Slash Ribbon animation state
+    this.knifeAnim = 0;
+    this.knifeAnimType = 'slice';
     this.bladeFlashLife = 0;
+    this.boardRippleLife = 0;
+    this.platterRippleLife = 0;
 
     // Torch animation state
     this.torchPresent = 0;
     this.torchActive = false;
 
-    // Flying cut pieces -> landing cleanly on the Wooden Sushi Geta Platter!
+    // Flying cut pieces + Curated 9-slot Michelin Platter!
     this.flyingSlices = [];
-    this.platedPieces = [];
+    this.platedSlots = new Array(MICHELIN_SLOTS.length).fill(null);
+    this.totalPlatedHits = 0;
 
-    // Ambient steam + gold-leaf particles + burst sparks
+    // Ambient Steam, Burst Sparks/Droplets, and Fever Sakura/Gold-Leaf Petals!
     this.steamPuffs = [];
     this.particles = [];
-    this.goldFlakes = [];
+    this.sakuraPetals = [];
 
     this._initMaterials();
+    this._initSharedGeos();
     this._initLighting();
-    this._buildKyotoCounter();
-    this._buildLanternsAndProps();
-    this._buildSushiGetaPlatter();
+    this._buildKyotoBarArchitecture();
+    this._buildLanternsAndCounterProps();
+    this._buildMichelinSlatePlatter();
     this._buildHeroIngredientStage();
     this._buildDamascusKnife();
     this._buildAburiTorch();
     this._buildCutGuideAndHalo();
     this._buildEndingProps();
-    this._buildSteamAndParticles();
+    this._buildSteamSakuraAndParticles();
 
-    // Load glistening King Salmon showcase fillet immediately on Ready screen!
+    // Load gleaming King Salmon showcase fillet immediately on Ready screen!
     this.setIngredient('salmon', 5);
+  }
+
+  _initSharedGeos() {
+    this.geos = {
+      drapedNigiri: createDrapedNigiriGeometry(0.215, 0.088, 0.062, 0.50),
+      tamago: createTamagoGeometry(0.20, 0.135, 0.43),
+      noriBelt: createContouredBeltGeometry(0.066, 0.195, 0.46),
+      ricePillow: new THREE.SphereGeometry(0.155, 16, 14),
+      ikuraPearl: new THREE.SphereGeometry(0.032, 10, 10),
+      scallionBit: new THREE.CylinderGeometry(0.018, 0.018, 0.012, 8),
+    };
   }
 
   _initMaterials() {
@@ -157,149 +294,207 @@ export class ItamaeKitchenScene {
       hinoki: new THREE.MeshStandardMaterial({
         map: t.hinoki.map,
         bumpMap: t.hinoki.bumpMap,
-        bumpScale: 0.03,
-        roughness: 0.58,
+        bumpScale: 0.028,
+        roughness: 0.56,
         metalness: 0.02,
       }),
-      sasaLeaf: new THREE.MeshStandardMaterial({
-        map: t.sasaLeaf,
-        roughness: 0.42,
-        metalness: 0.04,
-        side: THREE.DoubleSide,
+      hinokiDark: new THREE.MeshStandardMaterial({
+        map: t.hinoki.map,
+        color: '#a87d48',
+        roughness: 0.64,
       }),
       counterWood: new THREE.MeshStandardMaterial({
         map: t.counterWood.map,
         bumpMap: t.counterWood.bumpMap,
         bumpScale: 0.03,
-        roughness: 0.36,
+        roughness: 0.34,
         metalness: 0.08,
       }),
-      lacquerBlack: new THREE.MeshStandardMaterial({
-        color: '#161110',
-        roughness: 0.16,
-        metalness: 0.15,
+      slate: new THREE.MeshStandardMaterial({
+        map: t.slate.map,
+        bumpMap: t.slate.bumpMap,
+        bumpScale: 0.035,
+        roughness: 0.46,
+        metalness: 0.18,
       }),
-      lacquerRed: new THREE.MeshStandardMaterial({
-        color: '#8f1722',
-        roughness: 0.24,
+      shoji: new THREE.MeshStandardMaterial({
+        map: t.shoji,
+        emissiveMap: t.shoji,
+        emissive: '#e69442',
+        emissiveIntensity: 0.34,
+        roughness: 0.88,
+      }),
+      norenCloth: new THREE.MeshStandardMaterial({
+        color: '#6b141d',
+        roughness: 0.86,
+        metalness: 0.02,
+      }),
+      lacquerBlack: new THREE.MeshPhysicalMaterial({
+        color: '#141010',
+        roughness: 0.16,
         metalness: 0.12,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.10,
+      }),
+      lacquerRed: new THREE.MeshPhysicalMaterial({
+        color: '#911622',
+        roughness: 0.22,
+        metalness: 0.10,
+        clearcoat: 0.9,
+        clearcoatRoughness: 0.14,
       }),
       brass: new THREE.MeshStandardMaterial({
         color: '#f2c968',
         roughness: 0.24,
-        metalness: 0.88,
+        metalness: 0.90,
       }),
       goldLeaf: new THREE.MeshStandardMaterial({
-        color: '#ffe278',
-        emissive: '#b57410',
-        emissiveIntensity: 0.22,
-        roughness: 0.18,
-        metalness: 0.94,
+        color: '#ffe37a',
+        emissive: '#b87612',
+        emissiveIntensity: 0.25,
+        roughness: 0.16,
+        metalness: 0.96,
       }),
-      damascus: new THREE.MeshStandardMaterial({
+      damascus: new THREE.MeshPhysicalMaterial({
         map: t.damascus,
         color: '#f5f8fc',
         roughness: 0.14,
         metalness: 0.96,
+        clearcoat: 0.65,
+        clearcoatRoughness: 0.08,
       }),
       ebony: new THREE.MeshStandardMaterial({
-        color: '#221510',
-        roughness: 0.44,
+        color: '#211410',
+        roughness: 0.42,
         metalness: 0.08,
       }),
-      salmon: new THREE.MeshStandardMaterial({
+      // MOUTH-WATERING WET-GLAZED PHYSICAL FOOD MATERIALS!
+      salmon: new THREE.MeshPhysicalMaterial({
         map: t.salmon.map,
         bumpMap: t.salmon.bumpMap,
-        bumpScale: 0.02,
+        bumpScale: 0.022,
+        roughness: 0.24,
+        metalness: 0.04,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.12,
+        emissive: '#471504',
+        emissiveIntensity: 0.04,
+      }),
+      tuna: new THREE.MeshPhysicalMaterial({
+        map: t.tuna,
         roughness: 0.22,
         metalness: 0.05,
-        emissive: '#4a1805',
-        emissiveIntensity: 0.05,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.10,
       }),
-      salmonSeared: new THREE.MeshStandardMaterial({
-        map: t.salmon.map,
-        color: '#c9783a',
-        roughness: 0.34,
-        metalness: 0.08,
-        emissive: '#8f3a08',
-        emissiveIntensity: 0.22,
-      }),
-      tuna: new THREE.MeshStandardMaterial({
-        map: t.tuna,
-        roughness: 0.20,
-        metalness: 0.06,
-      }),
-      tamago: new THREE.MeshStandardMaterial({
-        map: t.tamago,
-        roughness: 0.34,
+      ebi: new THREE.MeshPhysicalMaterial({
+        map: t.ebi,
+        roughness: 0.28,
         metalness: 0.04,
+        clearcoat: 0.85,
+        clearcoatRoughness: 0.16,
+      }),
+      ebiTail: new THREE.MeshPhysicalMaterial({
+        color: '#e82c1e',
+        roughness: 0.26,
+        clearcoat: 0.9,
+      }),
+      tamago: new THREE.MeshPhysicalMaterial({
+        map: t.tamago,
+        roughness: 0.36,
+        metalness: 0.02,
+        clearcoat: 0.35,
+        clearcoatRoughness: 0.28,
       }),
       nori: new THREE.MeshStandardMaterial({
         map: t.nori,
-        roughness: 0.68,
+        roughness: 0.72,
         metalness: 0.04,
       }),
       rice: new THREE.MeshStandardMaterial({
-        map: t.rice,
+        map: t.rice.map,
+        bumpMap: t.rice.bumpMap,
+        bumpScale: 0.032,
         roughness: 0.42,
-        metalness: 0.04,
+        metalness: 0.03,
       }),
       makiCucumber: new THREE.MeshStandardMaterial({
         map: t.makiCucumber,
-        roughness: 0.32,
-      }),
-      makiTuna: new THREE.MeshStandardMaterial({
-        map: t.makiTuna,
-        roughness: 0.28,
+        roughness: 0.30,
       }),
       makiDragon: new THREE.MeshStandardMaterial({
         map: t.makiDragon,
         roughness: 0.26,
       }),
-      avocado: new THREE.MeshStandardMaterial({
+      avocado: new THREE.MeshPhysicalMaterial({
         color: '#6bb842',
-        roughness: 0.32,
+        roughness: 0.30,
+        clearcoat: 0.55,
       }),
-      ikura: new THREE.MeshStandardMaterial({
-        color: '#ff6e1a',
+      scallion: new THREE.MeshStandardMaterial({
+        color: '#4ea836',
+        roughness: 0.38,
+      }),
+      ikura: new THREE.MeshPhysicalMaterial({
+        color: '#ff6614',
         emissive: '#b83200',
-        emissiveIntensity: 0.28,
-        roughness: 0.10,
-        metalness: 0.08,
+        emissiveIntensity: 0.26,
+        roughness: 0.08,
+        metalness: 0.05,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.04,
       }),
       wasabi: new THREE.MeshStandardMaterial({
         color: '#7eb546',
-        roughness: 0.68,
+        roughness: 0.72,
       }),
-      ginger: new THREE.MeshStandardMaterial({
-        color: '#f7c2b0',
-        roughness: 0.36,
-      }),
-      ceramic: new THREE.MeshStandardMaterial({
-        color: '#342c28',
+      ginger: new THREE.MeshPhysicalMaterial({
+        color: '#f5b8a8',
         roughness: 0.32,
-        metalness: 0.14,
+        clearcoat: 0.55,
       }),
-      matcha: new THREE.MeshStandardMaterial({
-        color: '#4c8c32',
-        roughness: 0.18,
+      ceramic: new THREE.MeshPhysicalMaterial({
+        map: t.ceramic,
+        roughness: 0.36,
+        metalness: 0.10,
+        clearcoat: 0.55,
+        clearcoatRoughness: 0.24,
       }),
-      soy: new THREE.MeshStandardMaterial({
-        color: '#1b0704',
-        roughness: 0.06,
-        metalness: 0.15,
+      matcha: new THREE.MeshPhysicalMaterial({
+        color: '#4c8e30',
+        roughness: 0.16,
+        clearcoat: 0.9,
+      }),
+      soy: new THREE.MeshPhysicalMaterial({
+        color: '#190603',
+        roughness: 0.05,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.02,
+      }),
+      sasaLeaf: new THREE.MeshPhysicalMaterial({
+        map: t.sasaLeaf,
+        roughness: 0.38,
+        clearcoat: 0.45,
+        side: THREE.DoubleSide,
       }),
       lanternLeft: new THREE.MeshStandardMaterial({
         map: t.lantern,
         emissive: '#ff5d26',
-        emissiveIntensity: 0.85,
+        emissiveIntensity: 0.90,
         roughness: 0.52,
       }),
       lanternRight: new THREE.MeshStandardMaterial({
         map: t.lantern,
         emissive: '#ff8a36',
-        emissiveIntensity: 0.35,
+        emissiveIntensity: 0.45,
         roughness: 0.52,
+      }),
+      sakura: new THREE.MeshStandardMaterial({
+        color: '#ffb7c9',
+        emissive: '#ff7098',
+        emissiveIntensity: 0.18,
+        roughness: 0.45,
+        side: THREE.DoubleSide,
       }),
       charred: new THREE.MeshStandardMaterial({
         color: '#1c1816',
@@ -317,240 +512,292 @@ export class ItamaeKitchenScene {
   }
 
   _initLighting() {
-    const hemi = new THREE.HemisphereLight('#fff0d1', '#2c1910', 0.95);
+    const hemi = new THREE.HemisphereLight('#ffebd0', '#29160e', 0.90);
     this.scene.add(hemi);
 
-    // Overhead Kyoto Sushi Bar Warm Showcase Key Light (crisp culinary highlights without washing out Hinoki wood!)
-    this.keyLight = new THREE.DirectionalLight('#ffe2b8', 1.85);
-    this.keyLight.position.set(1.6, 5.8, 3.4);
+    // Sculpted Overhead Sushi Counter Key Light (crisp shadows, zero white-wood blowout!)
+    this.keyLight = new THREE.DirectionalLight('#ffe4be', 1.85);
+    this.keyLight.position.set(1.8, 5.2, 3.8);
     this.keyLight.castShadow = true;
     this.keyLight.shadow.mapSize.set(1024, 1024);
     this.keyLight.shadow.camera.near = 1.5;
     this.keyLight.shadow.camera.far = 14;
     this.keyLight.shadow.camera.left = -2.4;
     this.keyLight.shadow.camera.right = 2.4;
-    this.keyLight.shadow.camera.top = 2.6;
+    this.keyLight.shadow.camera.top = 2.8;
     this.keyLight.shadow.camera.bottom = -2.4;
     this.keyLight.shadow.bias = -0.0005;
     this.keyLight.shadow.normalBias = 0.02;
     this.scene.add(this.keyLight);
 
-    // Warm Red-Amber Izakaya Lantern Light from Upper-Left
-    this.lanternLight = new THREE.PointLight('#ff8438', 1.8, 9, 1.5);
-    this.lanternLight.position.set(-1.3, 1.85, -1.6);
+    // Warm Golden-Amber Shoji / Lantern Backlight Rim!
+    this.lanternLight = new THREE.PointLight('#ff8c3e', 1.85, 10, 1.5);
+    this.lanternLight.position.set(0, 1.95, -2.0);
     this.scene.add(this.lanternLight);
 
-    // Crisp Cool-Silver Rim Light for Razor-Sharp Damascus Knife & Sashimi Glaze Highlights
-    const bladeRim = new THREE.DirectionalLight('#b8d4ff', 0.85);
-    bladeRim.position.set(-3.2, 2.8, 2.4);
-    this.scene.add(bladeRim);
+    // Crisp Cool-Silver Culinary Rim Light for Clearcoat Fish & Damascus Steel Reflections!
+    const rimLight = new THREE.DirectionalLight('#bfd8ff', 0.95);
+    rimLight.position.set(-3.4, 2.4, 2.6);
+    this.scene.add(rimLight);
 
-    // Dynamic Aburi Flame Torch Light (only glows while holding SEAR!)
-    this.torchLight = new THREE.PointLight('#ff9428', 0, 4.2, 1.6);
-    this.torchLight.position.set(0.15, 0.85, 0.25);
+    // Dynamic Roaring Aburi Culinary Torch Flame Light
+    this.torchLight = new THREE.PointLight('#ff9824', 0, 4.4, 1.6);
+    this.torchLight.position.set(0.10, 0.78, 0.25);
     this.scene.add(this.torchLight);
   }
 
-  _buildKyotoCounter() {
-    // Rich dark lacquered cedar sushi counter surface (receives shadow ONLY!)
+  _buildKyotoBarArchitecture() {
+    // Rich Rubbed-Cedar Sushi Counter Surface (receives shadows only)
     const counter = new THREE.Mesh(new THREE.BoxGeometry(10, 0.4, 9), this.mats.counterWood);
     counter.position.set(0, -0.2, -0.6);
     counter.receiveShadow = true;
     this.scene.add(counter);
 
-    // Elevated traditional cedar Omakase serving ledge (Tsukedai) along the back
-    const ledge = new THREE.Mesh(new THREE.BoxGeometry(8, 0.24, 1.8), this.mats.counterWood);
-    ledge.position.set(0, 0.08, -2.25);
+    // Traditional Elevated Cedar Tsukedai Serving Ledge
+    const ledge = new THREE.Mesh(new THREE.BoxGeometry(8, 0.18, 1.45), this.mats.counterWood);
+    ledge.position.set(0, 0.06, -1.75);
     ledge.receiveShadow = true;
     this.scene.add(ledge);
 
-    // Subtle slatted Kyoto dark-wood shoji screen backdrop behind the counter
-    const backdrop = new THREE.Mesh(new THREE.PlaneGeometry(10, 6), this.mats.ebony);
-    backdrop.position.set(0, 2.4, -3.15);
-    this.scene.add(backdrop);
-    for (let i = -5; i <= 5; i++) {
-      const slat = new THREE.Mesh(new THREE.BoxGeometry(0.12, 5.5, 0.08), this.mats.counterWood);
-      slat.position.set(i * 0.56, 2.4, -3.08);
-      this.scene.add(slat);
+    // Warm Backlit Japanese Shoji Paper Kumiko Window behind the sushi counter!
+    this.shojiMesh = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 3.4), this.mats.shoji);
+    this.shojiMesh.position.set(0, 1.88, -2.65);
+    this.scene.add(this.shojiMesh);
+
+    // Dark cedar framing beams bordering the Shoji window
+    [-2.0, 2.0].forEach((px) => {
+      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.24, 4.2, 0.24), this.mats.ebony);
+      pillar.position.set(px, 2.0, -2.55);
+      this.scene.add(pillar);
+    });
+    const topBeam = new THREE.Mesh(new THREE.BoxGeometry(6.0, 0.22, 0.28), this.mats.ebony);
+    topBeam.position.set(0, 3.25, -2.42);
+    this.scene.add(topBeam);
+
+    // Traditional Hanging Crimson Kyoto Noren Curtain Valance Panels across upper edge!
+    for (let i = -2; i <= 2; i++) {
+      const flap = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.56, 0.03), this.mats.norenCloth);
+      flap.position.set(i * 0.74, 2.86, -2.28);
+      this.scene.add(flap);
+      const goldTrim = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.03, 0.035), this.mats.brass);
+      goldTrim.position.set(i * 0.74, 2.60, -2.28);
+      this.scene.add(goldTrim);
     }
 
-    // HERO THICK HON-HINOKI CYPRESS CUTTING BOARD (Centered at z = 0.22!)
+    // HERO SCULPTED CHAMFERED HON-HINOKI CYPRESS CUTTING BOARD (Foreground Center z = 0.36!)
     this.boardGroup = new THREE.Group();
-    this.boardGroup.position.set(0, 0.11, 0.24);
+    this.boardGroup.position.set(0, 0.11, 0.36);
     this.scene.add(this.boardGroup);
 
-    const boardMesh = new THREE.Mesh(new THREE.BoxGeometry(2.14, 0.20, 1.44), this.mats.hinoki);
-    boardMesh.castShadow = true;
-    boardMesh.receiveShadow = true;
-    this.boardGroup.add(boardMesh);
+    // Main Hinoki block + darker end-grain side caps + subtle brass corner inlay!
+    const boardMain = new THREE.Mesh(new THREE.BoxGeometry(2.12, 0.18, 1.32), this.mats.hinoki);
+    boardMain.castShadow = true;
+    boardMain.receiveShadow = true;
+    this.boardGroup.add(boardMain);
 
-    // Artisanal chamfered walnut wooden feet elevating the Hinoki board cleanly off the counter
-    [-0.86, 0.86].forEach((fx) => {
-      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.06, 1.24), this.mats.ebony);
-      foot.position.set(fx, -0.11, 0);
-      this.boardGroup.add(foot);
-    });
+    const boardBevel = new THREE.Mesh(new THREE.BoxGeometry(2.18, 0.07, 1.38), this.mats.hinokiDark);
+    boardBevel.position.y = -0.055;
+    boardBevel.castShadow = true;
+    this.boardGroup.add(boardBevel);
 
-    // Subtle inlaid brass chef-mark corner badge on front-right corner of cutting board
-    const stamp = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.012, 0.14), this.mats.lacquerRed);
-    stamp.position.set(0.88, 0.102, 0.54);
+    // Subtle etched golden Sweet-Spot Cutting Guide Groove inlaid into the Hinoki board!
+    const groove = new THREE.Mesh(
+      new THREE.BoxGeometry(0.018, 0.004, 1.04),
+      new THREE.MeshBasicMaterial({ color: '#c48d44', transparent: true, opacity: 0.45 })
+    );
+    groove.position.set(0.24, 0.092, 0);
+    this.boardGroup.add(groove);
+
+    // Artisanal red Hanko chef seal engraved in front-right corner of board
+    const stamp = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.008, 0.12), this.mats.lacquerRed);
+    stamp.position.set(0.88, 0.092, 0.48);
     this.boardGroup.add(stamp);
+
+    // Expanding Golden Board-Impact Shockwave Ring (flashes on every hit!)
+    this.boardRippleMat = new THREE.MeshBasicMaterial({
+      color: '#ffe484',
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    this.boardRipple = new THREE.Mesh(new THREE.RingGeometry(0.18, 0.26, 36), this.boardRippleMat);
+    this.boardRipple.rotation.x = -Math.PI / 2;
+    this.boardRipple.position.set(0.20, 0.098, 0);
+    this.boardGroup.add(this.boardRipple);
   }
 
-  _buildLanternsAndProps() {
-    // 1. Hanging Red-and-Cream Izakaya Paper Lanterns (framing the upper left & right corners!)
+  _buildLanternsAndCounterProps() {
+    // 1. Swaying Warm Washi Paper Izakaya Lanterns framing left & right edges
     const lanternGeo = createLanternBodyGeometry();
-
     const makeLantern = (x, mat) => {
       const pivot = new THREE.Group();
-      pivot.position.set(x, 2.30, -1.95);
+      pivot.position.set(x, 2.52, -1.92);
       this.scene.add(pivot);
-
-      const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.55, 8), this.mats.ebony);
-      cord.position.y = -0.27;
+      const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.50, 8), this.mats.ebony);
+      cord.position.y = -0.25;
       pivot.add(cord);
-
       const body = new THREE.Mesh(lanternGeo, mat);
-      body.position.y = -0.78;
+      body.position.y = -0.74;
       pivot.add(body);
-
-      const topCap = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.07, 16), this.mats.lacquerBlack);
-      topCap.position.y = -0.44;
+      const topCap = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.065, 16), this.mats.lacquerBlack);
+      topCap.position.y = -0.40;
       pivot.add(topCap);
       const botCap = topCap.clone();
-      botCap.position.y = -1.12;
+      botCap.position.y = -1.08;
       pivot.add(botCap);
-
-      const tassel = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.032, 0.22, 10), this.mats.goldLeaf);
-      tassel.position.y = -1.26;
+      const tassel = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.030, 0.22, 10), this.mats.goldLeaf);
+      tassel.position.y = -1.22;
       pivot.add(tassel);
-
       return pivot;
     };
 
-    this.lanternL = makeLantern(-1.08, this.mats.lanternLeft);
-    this.lanternR = makeLantern(1.08, this.mats.lanternRight);
+    this.lanternL = makeLantern(-1.14, this.mats.lanternLeft);
+    this.lanternR = makeLantern(1.14, this.mats.lanternRight);
 
-    // Pair of Lacquered Ebony Chopsticks resting cleanly on a Crimson Ceramic Rest (Hashioki) front-left!
-    const rest = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.055, 0.075), this.mats.lacquerRed);
-    rest.position.set(-0.98, 0.028, -0.34);
-    this.scene.add(rest);
-    [-0.024, 0.024].forEach((off) => {
-      const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.018, 0.92, 8), this.mats.lacquerBlack);
-      stick.rotation.z = Math.PI / 2;
-      stick.rotation.y = 0.06;
-      stick.position.set(-0.72, 0.068, -0.34 + off);
-      stick.castShadow = true;
-      this.scene.add(stick);
-      const goldBand = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.019, 0.05, 8), this.mats.brass);
-      goldBand.rotation.z = Math.PI / 2;
-      goldBand.position.set(-1.05, 0.068, -0.34 + off);
-      this.scene.add(goldBand);
-    });
-
-    // 2. Back-Left Lacquer Soy-Sauce Dish + Wasabi & Pickled Ginger Garnish
+    // 2. Sculpted Fluted Ceramic Soy Dish (Left edge beside cutting board)
     const soyGroup = new THREE.Group();
-    soyGroup.position.set(-0.98, 0.04, -0.78);
+    soyGroup.position.set(-1.12, 0.0, -0.42);
     this.scene.add(soyGroup);
-
-    const dish = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.17, 0.07, 20), this.mats.lacquerBlack);
+    const dish = new THREE.Mesh(createFlutedDishGeometry(), this.mats.lacquerBlack);
     dish.castShadow = true;
     soyGroup.add(dish);
-    const dishRim = new THREE.Mesh(new THREE.TorusGeometry(0.215, 0.012, 8, 22), this.mats.lacquerRed);
-    dishRim.rotation.x = Math.PI / 2;
-    dishRim.position.y = 0.032;
-    soyGroup.add(dishRim);
-    const soyPool = new THREE.Mesh(new THREE.CircleGeometry(0.185, 20), this.mats.soy);
+    const soyPool = new THREE.Mesh(new THREE.CircleGeometry(0.19, 22), this.mats.soy);
     soyPool.rotation.x = -Math.PI / 2;
-    soyPool.position.y = 0.036;
+    soyPool.position.y = 0.044;
     soyGroup.add(soyPool);
 
-    // Tiny mound of fresh Wasabi & Pickled Ginger right on the upper-left corner of the cutting board!
-    const wasabi = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.10, 10), this.mats.wasabi);
-    wasabi.position.set(-0.84, 0.15, -0.50);
-    wasabi.castShadow = true;
-    this.boardGroup.add(wasabi);
+    // 3. Artisanal Raku Ceramic Sake Flask (Tokkuri) back-left + Matcha Teacup back-right!
+    const sake = new THREE.Mesh(createSakeFlaskGeometry(), this.mats.ceramic);
+    sake.position.set(-1.16, 0.14, -1.36);
+    sake.castShadow = true;
+    this.scene.add(sake);
+    const sakeRibbon = new THREE.Mesh(new THREE.TorusGeometry(0.082, 0.012, 8, 18), this.mats.lacquerRed);
+    sakeRibbon.rotation.x = Math.PI / 2;
+    sakeRibbon.position.set(-1.16, 0.62, -1.36);
+    this.scene.add(sakeRibbon);
 
-    for (let i = 0; i < 3; i++) {
-      const gSlice = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.025, 0.08), this.mats.ginger);
-      gSlice.position.set(-0.66 + i * 0.035, 0.118 + i * 0.016, -0.52);
-      gSlice.rotation.y = 0.35 + i * 0.45;
-      gSlice.rotation.z = 0.15;
-      this.boardGroup.add(gSlice);
-    }
-
-    // 3. Back-Right Raku Ceramic Matcha Teacup (with animated rising steam!)
     const cupGroup = new THREE.Group();
-    cupGroup.position.set(1.00, 0.0, -0.82);
+    cupGroup.position.set(1.16, 0.0, -0.52);
     this.scene.add(cupGroup);
-
     const cup = new THREE.Mesh(createTeacupGeometry(), this.mats.ceramic);
     cup.castShadow = true;
     cupGroup.add(cup);
-
-    const teaSurf = new THREE.Mesh(new THREE.CircleGeometry(0.152, 18), this.mats.matcha);
+    const teaSurf = new THREE.Mesh(new THREE.CircleGeometry(0.152, 20), this.mats.matcha);
     teaSurf.rotation.x = -Math.PI / 2;
     teaSurf.position.y = 0.29;
     cupGroup.add(teaSurf);
+
+    // 4. Sculpted Organic Wasabi Mound + Curled Pickled Ginger Rosette on upper-left of cutting board!
+    const wasabi = new THREE.Mesh(new THREE.DodecahedronGeometry(0.068, 1), this.mats.wasabi);
+    wasabi.scale.set(1.15, 0.72, 1.0);
+    wasabi.position.set(-0.84, 0.125, -0.44);
+    wasabi.castShadow = true;
+    this.boardGroup.add(wasabi);
+
+    // Delicate layered shaved Pickled Ginger (Gari) petals nested cleanly on a mini shiso leaf!
+    const miniLeaf = new THREE.Mesh(new THREE.CircleGeometry(0.11, 14), this.mats.sasaLeaf);
+    miniLeaf.rotation.x = -Math.PI / 2;
+    miniLeaf.position.set(-0.68, 0.094, -0.45);
+    this.boardGroup.add(miniLeaf);
+    for (let i = 0; i < 4; i++) {
+      const petal = new THREE.Mesh(new THREE.SphereGeometry(0.068, 12, 8, 0, Math.PI, 0, Math.PI * 0.55), this.mats.ginger);
+      petal.scale.set(1.25, 0.38, 0.92);
+      petal.position.set(-0.69 + i * 0.016, 0.098 + i * 0.012, -0.45 + (i % 2 === 0 ? -0.012 : 0.012));
+      petal.rotation.set(0.25, 0.6 + i * 0.85, 0.18);
+      this.boardGroup.add(petal);
+    }
+
+    // 5. Ebony & Gold Chopsticks on Crimson Ceramic Rest (front-left)
+    const rest = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.048, 0.068), this.mats.lacquerRed);
+    rest.position.set(-0.98, 0.024, 0.88);
+    this.scene.add(rest);
+    [-0.022, 0.022].forEach((off) => {
+      const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.017, 0.88, 10), this.mats.lacquerBlack);
+      stick.rotation.z = Math.PI / 2;
+      stick.position.set(-0.74, 0.062, 0.88 + off);
+      stick.castShadow = true;
+      this.scene.add(stick);
+    });
   }
 
-  _buildSushiGetaPlatter() {
-    // Elevated Traditional Wooden Sushi Geta Plate (寿司下駄) right behind the cutting board!
-    // Every slice the player cuts PHYSICALLY FLIES onto this platter & fills it up!
+  _buildMichelinSlatePlatter() {
+    // LUXURY KYOTO BLACK-SLATE & GOLD-LACQUERED TWO-TIER OMAKASE STAGE (z = -0.96)
     this.platterGroup = new THREE.Group();
-    this.platterGroup.position.set(0, 0.22, -1.24);
+    this.platterGroup.position.set(0, 0.22, -0.96);
     this.scene.add(this.platterGroup);
 
-    const plateTop = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.10, 0.78), this.mats.hinoki);
-    plateTop.castShadow = true;
-    plateTop.receiveShadow = true;
-    this.platterGroup.add(plateTop);
+    // Main Hand-Hewn Black Slate Slab (1.92 wide x 0.88 deep — generous breathable luxury proportions!)
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.085, 0.88), this.mats.slate);
+    slab.castShadow = true;
+    slab.receiveShadow = true;
+    this.platterGroup.add(slab);
 
-    // Classic dark lacquer trim bands & elevated geta wooden feet
-    const rim = new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.04, 0.82), this.mats.lacquerBlack);
-    rim.position.y = -0.04;
-    this.platterGroup.add(rim);
+    // Delicate 24K Gold-Leaf Lacquer Trim Frame (Makie edge accent!)
+    const goldRim = new THREE.Mesh(new THREE.BoxGeometry(1.96, 0.026, 0.92), this.mats.goldLeaf);
+    goldRim.position.y = -0.038;
+    this.platterGroup.add(goldRim);
 
-    [-0.64, 0.64].forEach((fx) => {
-      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 0.64), this.mats.lacquerBlack);
-      foot.position.set(fx, -0.14, 0);
+    // Sleek elevated Back-Row Lacquer Riser Bar (elevates back row gracefully for true Michelin depth!)
+    const riser = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.068, 0.34), this.mats.lacquerBlack);
+    riser.position.set(0, 0.072, -0.21);
+    riser.castShadow = true;
+    riser.receiveShadow = true;
+    this.platterGroup.add(riser);
+
+    const riserTrim = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.012, 0.355), this.mats.goldLeaf);
+    riserTrim.position.set(0, 0.106, -0.21);
+    this.platterGroup.add(riserTrim);
+
+    // Arched Kyoto Black Lacquer Geta Bridge Feet
+    [-0.68, 0.68].forEach((fx) => {
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.15, 0.72), this.mats.lacquerBlack);
+      foot.position.set(fx, -0.125, 0);
       foot.castShadow = true;
       this.platterGroup.add(foot);
     });
 
-    // Three Sculpted Overlapping Japanese Sasa Bamboo Leaves lining the Wooden Geta Platter!
+    // ONE graceful sculpted Sasa Bamboo Leaf sweeping artistically across the back-left corner (contained cleanly!)
     const leafGeo = createSasaLeafGeometry();
-    [
-      { x: -0.46, z: -0.04, ry: 0.16, s: 1.05 },
-      { x: 0.02, z: 0.02, ry: -0.06, s: 1.12 },
-      { x: 0.48, z: -0.03, ry: -0.18, s: 1.04 },
-    ].forEach((cfg, idx) => {
-      const leaf = new THREE.Mesh(leafGeo, this.mats.sasaLeaf);
-      leaf.position.set(cfg.x, 0.053 + idx * 0.004, cfg.z);
-      leaf.rotation.y = cfg.ry;
-      leaf.scale.setScalar(cfg.s);
-      leaf.receiveShadow = true;
-      this.platterGroup.add(leaf);
+    const leaf = new THREE.Mesh(leafGeo, this.mats.sasaLeaf);
+    leaf.position.set(-0.24, 0.048, 0.06);
+    leaf.rotation.y = 0.12;
+    leaf.scale.set(1.22, 1.0, 1.12);
+    leaf.receiveShadow = true;
+    this.platterGroup.add(leaf);
+
+    // Delicate Gold Landing Ripple Ring when a freshly cut sushi arrives on the Black Slate!
+    this.platterRippleMat = new THREE.MeshBasicMaterial({
+      color: '#ffe484',
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
     });
+    this.platterRipple = new THREE.Mesh(new THREE.RingGeometry(0.14, 0.20, 32), this.platterRippleMat);
+    this.platterRipple.rotation.x = -Math.PI / 2;
+    this.platterRipple.position.set(0, 0.07, 0);
+    this.platterGroup.add(this.platterRipple);
   }
 
   _buildHeroIngredientStage() {
-    // Holds the current multi-segment separable 3D Sushi / Sashimi Log on the Hinoki Cutting Board!
     this.ingredientAnchor = new THREE.Group();
-    this.ingredientAnchor.position.set(0, 0.22, 0.24);
+    this.ingredientAnchor.position.set(0, 0.21, 0.36);
     this.scene.add(this.ingredientAnchor);
   }
 
+  // HIGH-CRAFT ORGANIC 3D SUSHI BUILDER (Zero boxy bricks — MeshPhysicalMaterial clearcoat!)
   _createSingleSliceMesh(type) {
     const grp = new THREE.Group();
 
     if (type === 'cucumber' || type === 'dragon') {
       const faceMat = type === 'dragon' ? this.mats.makiDragon : this.mats.makiCucumber;
-      const r = type === 'dragon' ? 0.24 : 0.21;
-      const thick = 0.22;
-      // Cylinder rotated along X so circular Maki face shows clearly at every slice seam!
+      const r = type === 'dragon' ? 0.22 : 0.195;
+      const thick = 0.21;
       const roll = new THREE.Mesh(
-        new THREE.CylinderGeometry(r, r, thick, 24),
+        new THREE.CylinderGeometry(r, r, thick, 28),
         [this.mats.nori, faceMat, faceMat]
       );
       roll.rotation.z = Math.PI / 2;
@@ -560,74 +807,140 @@ export class ItamaeKitchenScene {
       grp.add(roll);
 
       if (type === 'dragon') {
-        // Avocado slice + glistening Ikura salmon roe pearls + 24K Gold Leaf atop Dragon Roll!
-        const avo = new THREE.Mesh(new THREE.BoxGeometry(thick * 0.92, 0.05, 0.30), this.mats.avocado);
-        avo.position.y = r * 2 + 0.01;
+        // Curved Emerald Avocado Crest + Translucent Glossy Ikura Roe Cluster + 24K Gold Leaf!
+        const avo = new THREE.Mesh(this.geos.drapedNigiri, this.mats.avocado);
+        avo.scale.set(0.88, 0.45, 0.72);
+        avo.position.y = r * 1.88;
         grp.add(avo);
         for (let i = -1; i <= 1; i++) {
-          const roe = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 10), this.mats.ikura);
-          roe.position.set(0, r * 2 + 0.055, i * 0.075);
+          const roe = new THREE.Mesh(this.geos.ikuraPearl, this.mats.ikura);
+          roe.position.set(i * 0.032, r * 2.08 + (i === 0 ? 0.02 : 0), i * 0.068);
           grp.add(roe);
         }
-        const gold = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.015, 0.06), this.mats.goldLeaf);
-        gold.position.set(0.02, r * 2 + 0.088, 0);
-        gold.rotation.y = 0.5;
+        const gold = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.012, 0.055), this.mats.goldLeaf);
+        gold.position.set(0.02, r * 2.22, 0);
+        gold.rotation.set(0.25, 0.6, 0.18);
         grp.add(gold);
       }
+      grp.userData.sushiKind = type === 'cucumber' ? 'maki' : 'dragon';
       return grp;
     }
 
     if (type === 'tamago') {
-      // Plump rounded golden layered Japanese omelette over pressed rice cushion + nori belt!
-      const riceBase = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 12), this.mats.rice);
-      riceBase.scale.set(0.66, 0.46, 1.05);
-      riceBase.position.y = 0.065;
-      grp.add(riceBase);
-      const egg = new THREE.Mesh(createPillowedFilletGeometry(0.20, 0.16, 0.42), this.mats.tamago);
-      egg.position.y = 0.095;
+      // Softly rounded butter-gold Tamago pillow over bumpy Shari rice + snug curved Nori ribbon!
+      const rice = new THREE.Mesh(this.geos.ricePillow, this.mats.rice);
+      rice.scale.set(0.64, 0.46, 1.06);
+      rice.position.y = 0.064;
+      grp.add(rice);
+
+      const egg = new THREE.Mesh(this.geos.tamago, this.mats.tamago);
+      egg.position.y = 0.072;
       egg.castShadow = true;
       grp.add(egg);
-      const belt = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.25, 0.445), this.mats.nori);
-      belt.position.y = 0.135;
+
+      const belt = new THREE.Mesh(this.geos.noriBelt, this.mats.nori);
+      belt.position.y = 0.028;
       grp.add(belt);
+
+      grp.userData.sushiKind = 'nigiri';
+      return grp;
+    }
+
+    if (type === 'ebi') {
+      // Artisanal Curved Vermilion-and-Ivory Ebi Sushi Shrimp with Fanned Crimson Tail!
+      const rice = new THREE.Mesh(this.geos.ricePillow, this.mats.rice);
+      rice.scale.set(0.64, 0.46, 1.04);
+      rice.position.y = 0.064;
+      grp.add(rice);
+
+      const shrimp = new THREE.Mesh(this.geos.drapedNigiri, this.mats.ebi);
+      shrimp.position.y = 0.056;
+      shrimp.castShadow = true;
+      grp.add(shrimp);
+
+      // Fanned Twin-Lobe Crimson Shrimp Tail!
+      [-0.042, 0.042].forEach((tx) => {
+        const lobe = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.13, 8), this.mats.ebiTail);
+        lobe.rotation.x = Math.PI / 2 + 0.35;
+        lobe.rotation.z = tx < 0 ? 0.38 : -0.38;
+        lobe.position.set(tx, 0.125, -0.28);
+        grp.add(lobe);
+      });
+
       grp.userData.sushiKind = 'nigiri';
       return grp;
     }
 
     if (type === 'tuna') {
-      // Glossy jewel-crimson Bluefin Tuna Maguro draped over rounded white sushi rice cushion!
-      const rice = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 12), this.mats.rice);
+      // Glossy Wet-Glazed Bluefin Tuna Otoro draped over rounded rice cushion + wasabi dot!
+      const rice = new THREE.Mesh(this.geos.ricePillow, this.mats.rice);
       rice.scale.set(0.66, 0.48, 1.06);
-      rice.position.y = 0.068;
+      rice.position.y = 0.066;
       rice.castShadow = true;
       grp.add(rice);
-      const slab = new THREE.Mesh(createPillowedFilletGeometry(0.21, 0.115, 0.48), this.mats.tuna);
-      slab.position.y = 0.118;
-      slab.castShadow = true;
-      grp.add(slab);
+
+      const fillet = new THREE.Mesh(this.geos.drapedNigiri, this.mats.tuna);
+      fillet.position.y = 0.056;
+      fillet.castShadow = true;
+      grp.add(fillet);
+
+      // Delicate speck of grated emerald wasabi on top
+      const dot = new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 8), this.mats.wasabi);
+      dot.position.set(0, 0.215, 0.02);
+      grp.add(dot);
+
       grp.userData.sushiKind = 'nigiri';
       return grp;
     }
 
-    // Default: Mouth-watering Marbled King Salmon Nigiri draped over pressed sushi rice!
-    const rice = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 12), this.mats.rice);
+    // Default: Wet-Glazed Marbled King Salmon Nigiri with fresh chopped emerald Scallion garnish!
+    const rice = new THREE.Mesh(this.geos.ricePillow, this.mats.rice);
     rice.scale.set(0.66, 0.48, 1.08);
-    rice.position.y = 0.068;
+    rice.position.y = 0.066;
     rice.castShadow = true;
     grp.add(rice);
 
     const salmonMat = this.mats.salmon.clone();
-    const fillet = new THREE.Mesh(createPillowedFilletGeometry(0.21, 0.12, 0.50), salmonMat);
-    fillet.position.y = 0.118;
+    const fillet = new THREE.Mesh(this.geos.drapedNigiri, salmonMat);
+    fillet.position.y = 0.056;
     fillet.castShadow = true;
     grp.add(fillet);
+
+    // 3 tiny chopped emerald scallion rings crowning the marbled King Salmon
+    [[-0.02, 0.04], [0.025, -0.02], [-0.01, -0.05]].forEach(([sx, sz]) => {
+      const bit = new THREE.Mesh(this.geos.scallionBit, this.mats.scallion);
+      bit.position.set(sx, 0.218, sz);
+      grp.add(bit);
+    });
+
     grp.userData.salmonMat = salmonMat;
     grp.userData.sushiKind = 'nigiri';
     return grp;
   }
 
+  // Upgrade an already-plated sushi piece with luxury Michelin Ikura Pearls & 24K Gold Leaf!
+  _garnishPlatedPiece(pieceMesh, seared = false) {
+    if (seared && pieceMesh.userData.salmonMat) {
+      pieceMesh.userData.salmonMat.color.set('#c47032');
+      pieceMesh.userData.salmonMat.emissive.set('#963a08');
+      pieceMesh.userData.salmonMat.emissiveIntensity = 0.26;
+    }
+    const count = pieceMesh.userData.garnishCount || 0;
+    if (count < 2) {
+      const yTop = pieceMesh.userData.sushiKind === 'maki' ? 0.23 : 0.22;
+      const roe = new THREE.Mesh(this.geos.ikuraPearl, this.mats.ikura);
+      roe.position.set((count - 0.5) * 0.055, yTop, (count % 2 === 0 ? 0.03 : -0.03));
+      pieceMesh.add(roe);
+
+      const gold = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.01, 0.042), this.mats.goldLeaf);
+      gold.position.set((0.5 - count) * 0.04, yTop + 0.025, 0);
+      gold.rotation.set(0.3, count * 1.1, 0.2);
+      pieceMesh.add(gold);
+      pieceMesh.userData.garnishCount = count + 1;
+    }
+  }
+
   setIngredient(type, segmentCount = 5) {
-    // Clear existing segments cleanly
     while (this.ingredientAnchor.children.length > 0) {
       this.ingredientAnchor.remove(this.ingredientAnchor.children[0]);
     }
@@ -635,54 +948,45 @@ export class ItamaeKitchenScene {
     this.currentIngredientType = type;
     this.searAmount = 0;
 
-    // Seamless tight spacing so logs look whole before the Damascus blade slices them cleanly!
     const isMaki = type === 'cucumber' || type === 'dragon';
-    const spacing = isMaki ? 0.212 : 0.216;
+    const spacing = isMaki ? 0.212 : 0.222;
     const totalW = (segmentCount - 1) * spacing;
     for (let i = 0; i < segmentCount; i++) {
       const seg = this._createSingleSliceMesh(type);
-      if (type === 'cucumber') seg.userData.sushiKind = 'maki';
-      else if (type === 'dragon') seg.userData.sushiKind = 'dragon';
       seg.position.x = -totalW * 0.5 + i * spacing;
       this.ingredientAnchor.add(seg);
       this.ingredientSegments.push(seg);
     }
 
-    // Subtly angle Maki rolls so their colorful cucumber/dragon cross-section gleams at the right cut face!
     this.ingredientAnchor.rotation.y = isMaki ? -0.18 : 0;
-
-    // Juicy arrival squash-and-stretch drop bounce!
     this.ingredientSquash = 1.0;
+    this.ingredientSlideIn = 1.0; // Glides briskly onto the Hinoki board from the left!
   }
 
   _buildDamascusKnife() {
-    // Gleaming Forged Japanese Yanagiba Chef Knife (柳刃包丁)!
     this.knifeGroup = new THREE.Group();
     this.scene.add(this.knifeGroup);
 
-    // Sculpted rippled Damascus steel blade
     const blade = new THREE.Mesh(createYanagibaBladeGeometry(), this.mats.damascus);
-    blade.position.set(-0.35, 0, -0.009);
+    blade.position.set(-0.35, 0, -0.008);
     blade.castShadow = true;
     this.knifeGroup.add(blade);
 
-    // Gilded brass bolster ferrule
-    const ferrule = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.062, 0.12, 8), this.mats.brass);
+    const ferrule = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.062, 0.13, 8), this.mats.brass);
     ferrule.rotation.z = Math.PI / 2;
     ferrule.position.set(-0.41, 0.01, 0);
     this.knifeGroup.add(ferrule);
 
-    // Octagonal Hand-Carved Ebony Handle (Wa-handle)
-    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.068, 0.62, 8), this.mats.ebony);
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.068, 0.64, 8), this.mats.ebony);
     handle.rotation.z = Math.PI / 2;
-    handle.position.set(-0.78, 0.01, 0);
+    handle.position.set(-0.79, 0.01, 0);
     handle.castShadow = true;
     this.knifeGroup.add(handle);
 
-    // Metallic Crescent Slash Flash right over the cutting board!
-    const flashGeo = new THREE.RingGeometry(0.45, 0.78, 28, 1, -0.5, Math.PI * 1.15);
+    // RAZOR-SLIM ANIME KATANA STEEL FLASH CRESCENT (crisp narrow glint — never a giant white fan!)
+    const flashGeo = new THREE.RingGeometry(0.56, 0.64, 32, 1, -0.45, Math.PI * 0.92);
     this.bladeFlashMat = new THREE.MeshBasicMaterial({
-      color: '#fff6d6',
+      color: '#fff6d4',
       transparent: true,
       opacity: 0,
       side: THREE.DoubleSide,
@@ -690,89 +994,84 @@ export class ItamaeKitchenScene {
       depthWrite: false,
     });
     this.bladeFlash = new THREE.Mesh(flashGeo, this.bladeFlashMat);
-    this.bladeFlash.position.set(0.18, 0.45, 0.24);
-    this.bladeFlash.rotation.set(-0.85, 0.25, -0.3);
+    this.bladeFlash.position.set(0.20, 0.44, 0.38);
+    this.bladeFlash.rotation.set(-0.65, 0.25, -0.35);
     this.scene.add(this.bladeFlash);
 
-    // Rest diagonally along front-right of cutting board when idle
-    this.knifeIdlePos = new THREE.Vector3(0.48, 0.26, 0.78);
-    this.knifeIdleRot = new THREE.Euler(-Math.PI / 2 + 0.15, 0.15, -2.82);
+    this.knifeIdlePos = new THREE.Vector3(0.52, 0.25, 0.86);
+    this.knifeIdleRot = new THREE.Euler(-Math.PI / 2 + 0.16, 0.14, -2.84);
     this.knifeGroup.position.copy(this.knifeIdlePos);
     this.knifeGroup.rotation.copy(this.knifeIdleRot);
   }
 
   _buildAburiTorch() {
-    // Gleaming Japanese Culinary Aburi Flame Torch (バーナー) that glides in for HOLD · SEAR!
     this.torchGroup = new THREE.Group();
-    this.torchGroup.position.set(1.85, 1.35, 0.55);
+    this.torchGroup.position.set(1.95, 1.35, 0.55);
     this.torchGroup.visible = false;
     this.scene.add(this.torchGroup);
 
-    // Matte-black canister body + brass collar + angled stainless nozzle
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.42, 16), this.mats.lacquerBlack);
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.118, 0.42, 18), this.mats.lacquerBlack);
     body.rotation.z = 0.68;
     body.castShadow = true;
     this.torchGroup.add(body);
 
-    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.085, 0.14, 14), this.mats.brass);
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.082, 0.14, 16), this.mats.brass);
     collar.rotation.z = 0.68;
-    collar.position.set(-0.19, 0.20, 0);
+    collar.position.set(-0.18, 0.19, 0);
     this.torchGroup.add(collar);
 
-    const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.048, 0.34, 14), this.mats.damascus);
-    nozzle.rotation.z = 2.02;
-    nozzle.position.set(-0.36, 0.08, 0);
+    const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.046, 0.34, 14), this.mats.damascus);
+    nozzle.rotation.z = 2.08;
+    nozzle.position.set(-0.35, 0.07, 0);
     this.torchGroup.add(nozzle);
 
-    // Layered Animated 3D Conical Flame Jet angled straight DOWN-LEFT onto the King Salmon!
+    // Multi-layered Downward-Roaring Cyan + Golden-Amber Aburi Flame Jet!
     this.flameGroup = new THREE.Group();
-    this.flameGroup.position.set(-0.52, -0.02, 0);
-    this.flameGroup.rotation.z = 2.02;
+    this.flameGroup.position.set(-0.51, -0.04, 0);
+    this.flameGroup.rotation.z = 2.08;
     this.flameGroup.visible = false;
     this.torchGroup.add(this.flameGroup);
 
     const outerFlame = new THREE.Mesh(
-      new THREE.ConeGeometry(0.16, 0.72, 14, 1, true),
+      new THREE.ConeGeometry(0.18, 0.78, 16, 1, true),
       new THREE.MeshBasicMaterial({
-        color: '#ff9626',
+        color: '#ff9020',
         transparent: true,
-        opacity: 0.82,
+        opacity: 0.85,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
         side: THREE.DoubleSide,
       })
     );
-    outerFlame.position.y = 0.36;
+    outerFlame.position.y = 0.39;
     this.flameGroup.add(outerFlame);
 
     const innerFlame = new THREE.Mesh(
-      new THREE.ConeGeometry(0.075, 0.44, 12),
+      new THREE.ConeGeometry(0.082, 0.48, 14),
       new THREE.MeshBasicMaterial({
-        color: '#8ce6ff',
+        color: '#88ebff',
         transparent: true,
-        opacity: 0.92,
+        opacity: 0.95,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
       })
     );
-    innerFlame.position.y = 0.22;
+    innerFlame.position.y = 0.24;
     this.flameGroup.add(innerFlame);
   }
 
   _buildCutGuideAndHalo() {
-    // 1. Diegetic Golden Laser-Thin Cut Seam Line across the cutting board during SLICE cues!
     this.cutLineMat = new THREE.MeshBasicMaterial({
-      color: '#ffe47a',
+      color: '#ffe680',
       transparent: true,
       opacity: 0,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
-    this.cutLine = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.015, 0.92), this.cutLineMat);
-    this.cutLine.position.set(0.28, 0.56, 0.24);
+    this.cutLine = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.014, 0.88), this.cutLineMat);
+    this.cutLine.position.set(0.24, 0.44, 0.36);
     this.scene.add(this.cutLine);
 
-    // 2. Contracting 3D Golden Rhythm Ring positioned cleanly over the active slice seam!
     this.haloGroup = new THREE.Group();
     this.haloGroup.visible = false;
     this.scene.add(this.haloGroup);
@@ -780,83 +1079,92 @@ export class ItamaeKitchenScene {
     this.haloOuterMat = new THREE.MeshBasicMaterial({
       color: '#ffe078',
       transparent: true,
-      opacity: 0.90,
+      opacity: 0.92,
       depthTest: false,
     });
-    this.haloOuter = new THREE.Mesh(new THREE.RingGeometry(0.25, 0.285, 40), this.haloOuterMat);
+    this.haloOuter = new THREE.Mesh(new THREE.RingGeometry(0.23, 0.262, 40), this.haloOuterMat);
     this.haloOuter.renderOrder = 20;
     this.haloGroup.add(this.haloOuter);
 
     this.haloInnerMat = new THREE.MeshBasicMaterial({
-      color: '#fff6d6',
+      color: '#fff8dc',
       transparent: true,
-      opacity: 0.78,
+      opacity: 0.82,
       depthTest: false,
     });
-    this.haloInner = new THREE.Mesh(new THREE.RingGeometry(0.20, 0.222, 36), this.haloInnerMat);
+    this.haloInner = new THREE.Mesh(new THREE.RingGeometry(0.185, 0.205, 36), this.haloInnerMat);
     this.haloInner.renderOrder = 20;
     this.haloGroup.add(this.haloInner);
 
-    // Golden-Orange Radial Gauge while Holding ABURI SEAR!
     this.searArcMat = new THREE.MeshBasicMaterial({
-      color: '#ff9e2c',
+      color: '#ff9c28',
       transparent: true,
       opacity: 0.96,
       depthTest: false,
       side: THREE.DoubleSide,
     });
-    this.searArcMesh = new THREE.Mesh(new THREE.RingGeometry(0.21, 0.295, 36, 1, Math.PI / 2, 0.01), this.searArcMat);
+    this.searArcMesh = new THREE.Mesh(new THREE.RingGeometry(0.22, 0.262, 36, 1, Math.PI / 2, 0.01), this.searArcMat);
     this.searArcMesh.renderOrder = 21;
     this.searArcMesh.visible = false;
     this.haloGroup.add(this.searArcMesh);
   }
 
   _buildEndingProps() {
-    // Victory Wooden Noren Plaque ("MASTER / ITAMAE OMAKASE!") elevated cleanly above platter
-    this.signMaster = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.66, 0.06), this.mats.signMaster);
-    this.signMaster.position.set(0, 1.56, -1.42);
-    this.signMaster.rotation.x = -0.18;
+    this.signMaster = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.64, 0.06), this.mats.signMaster);
+    this.signMaster.position.set(0, 1.48, -1.22);
+    this.signMaster.rotation.x = -0.10;
     this.signMaster.scale.set(0.01, 0.01, 0.01);
     this.signMaster.visible = false;
     this.scene.add(this.signMaster);
 
-    // Chaos Ending Wooden Plaque ("CLOSED! / KITCHEN CHAOS!") cleanly clear of upright stabbed knife!
-    this.signClosed = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.66, 0.06), this.mats.signClosed);
-    this.signClosed.position.set(0, 1.62, -1.18);
-    this.signClosed.rotation.x = -0.18;
+    this.signClosed = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.64, 0.06), this.mats.signClosed);
+    this.signClosed.position.set(0, 1.50, -1.04);
+    this.signClosed.rotation.x = -0.10;
     this.signClosed.scale.set(0.01, 0.01, 0.01);
     this.signClosed.visible = false;
     this.scene.add(this.signClosed);
 
-    this.charredBlob = new THREE.Mesh(new THREE.DodecahedronGeometry(0.30, 1), this.mats.charred);
+    this.charredBlob = new THREE.Mesh(new THREE.DodecahedronGeometry(0.28, 1), this.mats.charred);
     this.charredBlob.scale.set(1.25, 0.62, 0.96);
-    this.charredBlob.position.set(-0.26, 0.34, 0.24);
+    this.charredBlob.position.set(-0.24, 0.34, 0.36);
     this.charredBlob.visible = false;
     this.scene.add(this.charredBlob);
   }
 
-  _buildSteamAndParticles() {
-    // Soft silky cool-ivory steam puffs curling gently upward from the Raku Matcha Teacup!
+  _buildSteamSakuraAndParticles() {
+    // 1. Soft Silky Ivory Matcha Tea Steam
     const puffMat = new THREE.SpriteMaterial({
       map: this.textures.steam,
       color: '#f5f8f2',
       transparent: true,
-      opacity: 0.16,
+      opacity: 0.15,
       depthWrite: false,
     });
     for (let i = 0; i < 6; i++) {
       const sp = new THREE.Sprite(puffMat.clone());
-      sp.scale.setScalar(0.28);
+      sp.scale.setScalar(0.26);
       this.scene.add(sp);
-      this.steamPuffs.push({
-        sprite: sp,
-        phase: i / 6,
-        xOff: (Math.random() - 0.5) * 0.08,
+      this.steamPuffs.push({ sprite: sp, phase: i / 6, xOff: (Math.random() - 0.5) * 0.07 });
+    }
+
+    // 2. Drifting Cherry Blossom Sakura Petals (visible during Combo Fever & Victory!)
+    const petalGeo = new THREE.PlaneGeometry(0.085, 0.055);
+    for (let i = 0; i < 18; i++) {
+      const m = new THREE.Mesh(petalGeo, i % 3 === 0 ? this.mats.goldLeaf : this.mats.sakura);
+      m.visible = false;
+      this.scene.add(m);
+      this.sakuraPetals.push({
+        mesh: m,
+        x: (Math.random() - 0.5) * 3.2,
+        y: 0.5 + Math.random() * 2.5,
+        z: -1.6 + Math.random() * 2.4,
+        vy: 0.35 + Math.random() * 0.35,
+        phase: Math.random() * Math.PI * 2,
       });
     }
 
-    // Burst Culinary Sparks, Flame Embers & Gold-Leaf Flakes!
-    const maxP = 96;
+    // 3. Burst Culinary Juice Droplets, Flame Embers & Golden Sparks!
+    const maxP = 110;
     this.pPos = new Float32Array(maxP * 3);
     this.pCol = new Float32Array(maxP * 3);
     for (let i = 0; i < maxP; i++) {
@@ -886,23 +1194,23 @@ export class ItamaeKitchenScene {
     this.scene.add(this.burstPoints);
   }
 
-  spawnSparks(pos, count = 18, hex = '#ffdf78', upward = 1.2) {
+  spawnSparks(pos, count = 20, hex = '#ffdf78', upward = 1.4, spread = 2.4) {
     const c = new THREE.Color(hex);
     let spawned = 0;
     for (let i = 0; i < this.particles.length && spawned < count; i++) {
       const p = this.particles[i];
       if (!p.active) {
         p.active = true;
-        p.x = pos.x + (Math.random() - 0.5) * 0.16;
+        p.x = pos.x + (Math.random() - 0.5) * 0.14;
         p.y = pos.y + (Math.random() - 0.5) * 0.10;
-        p.z = pos.z + (Math.random() - 0.5) * 0.16;
+        p.z = pos.z + (Math.random() - 0.5) * 0.14;
         const a = Math.random() * Math.PI * 2;
-        const spd = 0.8 + Math.random() * 2.0;
+        const spd = 0.9 + Math.random() * spread;
         p.vx = Math.cos(a) * spd;
-        p.vy = upward + Math.random() * 1.6;
+        p.vy = upward + Math.random() * 1.8;
         p.vz = Math.sin(a) * spd;
         p.life = 0;
-        p.maxLife = 0.42 + Math.random() * 0.35;
+        p.maxLife = 0.40 + Math.random() * 0.36;
         p.r = c.r;
         p.g = c.g;
         p.b = c.b;
@@ -913,9 +1221,9 @@ export class ItamaeKitchenScene {
 
   updateCameraAspect(aspect) {
     this.camera.aspect = aspect;
-    // Dynamically frame the entire Hinoki cutting board + Sushi Geta Platter + Hanging Lanterns cleanly on 390x844 & 360x640!
-    const zoom = THREE.MathUtils.clamp(1.16 - (aspect - 0.46) * 0.72, 0.88, 1.18);
-    this.baseCamPos.set(0, 4.45 * zoom, 4.95 * zoom);
+    // Cinematic ~26-degree elevation smoothly adapted for 390x844 & 360x640 mobile portrait!
+    const zoom = THREE.MathUtils.clamp(1.20 - (aspect - 0.46) * 0.85, 0.88, 1.22);
+    this.baseCamPos.set(0, 2.75 * zoom, 5.05 * zoom);
     this.camera.updateProjectionMatrix();
   }
 
@@ -930,12 +1238,16 @@ export class ItamaeKitchenScene {
     this.knifeAnim = 0;
     this.bladeFlashLife = 0;
     this.boardRecoil = 0;
+    this.totalPlatedHits = 0;
 
-    // Clear plated sushi & mid-air flying slices
     this.flyingSlices.forEach((f) => this.scene.remove(f.mesh));
     this.flyingSlices = [];
-    this.platedPieces.forEach((p) => this.platterGroup.remove(p));
-    this.platedPieces = [];
+    for (let i = 0; i < this.platedSlots.length; i++) {
+      if (this.platedSlots[i]) {
+        this.platterGroup.remove(this.platedSlots[i]);
+        this.platedSlots[i] = null;
+      }
+    }
 
     this.signMaster.visible = false;
     this.signClosed.visible = false;
@@ -945,7 +1257,8 @@ export class ItamaeKitchenScene {
     this.torchGroup.visible = false;
     this.flameGroup.visible = false;
     this.torchLight.intensity = 0;
-    this.mats.lanternRight.emissiveIntensity = 0.35;
+    this.mats.lanternRight.emissiveIntensity = 0.45;
+    this.mats.shoji.emissiveIntensity = 0.52;
 
     this.setIngredient('cucumber', 5);
   }
@@ -953,14 +1266,16 @@ export class ItamaeKitchenScene {
   setCourse(c) {
     if (c > this.course) {
       this.course = c;
-      this.triggerShake(0.06, 0.22);
+      this.triggerShake(0.07, 0.24);
       if (c === 2) {
-        this.mats.lanternRight.emissiveIntensity = 0.92;
-        this.spawnSparks(new THREE.Vector3(1.02, 1.75, -1.8), 16, '#ffb254', 0.8);
+        this.mats.lanternRight.emissiveIntensity = 0.98;
+        this.mats.shoji.emissiveIntensity = 0.68;
+        this.spawnSparks(new THREE.Vector3(1.14, 1.75, -1.8), 18, '#ffb254', 0.9);
       } else if (c === 3) {
-        this.mats.lanternLeft.emissiveIntensity = 1.25;
-        this.mats.lanternRight.emissiveIntensity = 1.25;
-        this.spawnSparks(new THREE.Vector3(0, 1.2, -0.4), 24, '#ffe582', 1.4);
+        this.mats.lanternLeft.emissiveIntensity = 1.32;
+        this.mats.lanternRight.emissiveIntensity = 1.32;
+        this.mats.shoji.emissiveIntensity = 0.85;
+        this.spawnSparks(new THREE.Vector3(0, 1.2, -0.4), 28, '#ffe582', 1.6);
       }
     }
   }
@@ -976,13 +1291,13 @@ export class ItamaeKitchenScene {
     this.beatPulse = Math.max(this.beatPulse, strength);
   }
 
-  triggerShake(amp = 0.055, dur = 0.18) {
+  triggerShake(amp = 0.06, dur = 0.18) {
     this.shakeAmp = Math.max(this.shakeAmp, amp);
     this.shakeTime = Math.max(this.shakeTime, dur);
   }
 
-  // REAL 3D PHYSICAL DETACHING SLICE -> LAUNCHES ONTO THE WOODEN SUSHI GETA PLATTER!
-  _detachTopSliceToPlatter(seared = false) {
+  // REAL 3D PHYSICAL CLEAVE + BREATHABLE CURATED 9-SLOT MICHELIN MORITSUKE PLATING!
+  _cleaveTopSliceToMichelinPlatter(seared = false) {
     let sliceMesh = null;
     if (this.ingredientSegments.length > 0) {
       sliceMesh = this.ingredientSegments.pop();
@@ -993,38 +1308,68 @@ export class ItamaeKitchenScene {
       this.scene.add(sliceMesh);
     } else {
       sliceMesh = this._createSingleSliceMesh(this.currentIngredientType);
-      sliceMesh.position.set(0.18, 0.24, 0.24);
+      sliceMesh.position.set(0.22, 0.24, 0.36);
       this.scene.add(sliceMesh);
     }
 
     if (seared && sliceMesh.userData.salmonMat) {
-      sliceMesh.userData.salmonMat.color.set('#c97636');
-      sliceMesh.userData.salmonMat.emissive.set('#963c08');
-      sliceMesh.userData.salmonMat.emissiveIntensity = 0.24;
+      sliceMesh.userData.salmonMat.color.set('#c47032');
+      sliceMesh.userData.salmonMat.emissive.set('#963a08');
+      sliceMesh.userData.salmonMat.emissiveIntensity = 0.28;
     }
 
-    // Choose tidy non-overlapping Michelin Omakase 2x5 presentation slot on the Wooden Sushi Geta Platter!
-    const slotIdx = this.platedPieces.length % 10;
-    const row = Math.floor(slotIdx / 5);
-    const col = slotIdx % 5;
     const isMaki = sliceMesh.userData.sushiKind === 'maki';
-    const targetLocal = new THREE.Vector3(
-      -0.64 + col * 0.32,
-      0.062 + Math.floor(this.platedPieces.length / 10) * 0.22,
-      row === 0 ? -0.165 : 0.175
-    );
+    const isDragon = sliceMesh.userData.sushiKind === 'dragon';
+
+    // Smart Michelin curation: Maki & Dragon prefer the elevated Back Showcase Row (slots 5..8);
+    // Nigiri (Salmon, Tuna, Ebi, Tamago) prefer the angled Front Diagonal Row (slots 0..4)!
+    let slotIdx = -1;
+    if (isMaki || isDragon) {
+      for (let i = 5; i <= 8; i++) {
+        if (!this.platedSlots[i]) { slotIdx = i; break; }
+      }
+    } else {
+      for (let i = 0; i <= 4; i++) {
+        if (!this.platedSlots[i]) { slotIdx = i; break; }
+      }
+    }
+    if (slotIdx === -1) {
+      // Check any remaining empty slot first
+      for (let i = 0; i < MICHELIN_SLOTS.length; i++) {
+        if (!this.platedSlots[i]) { slotIdx = i; break; }
+      }
+    }
+
+    // If all 9 curated Michelin slots are filled, replace/upgrade with latest luxury Course II/III piece
+    // (or garnish existing piece with Ikura caviar + 24K Gold Leaf so platter NEVER looks cluttered!)
+    let upgradeMode = false;
+    if (slotIdx === -1) {
+      slotIdx = (isMaki || isDragon) ? (5 + (this.totalPlatedHits % 4)) : (this.totalPlatedHits % 5);
+      upgradeMode = true;
+    }
+    this.totalPlatedHits++;
+
+    const slot = MICHELIN_SLOTS[slotIdx];
+    const targetLocal = new THREE.Vector3(slot.x, slot.y, slot.z);
     const targetWorld = targetLocal.clone().add(this.platterGroup.position);
 
+    // Cleave starts with a crisp rightward-upward pop impulse (like Zangeki Tofu separation!)
     this.flyingSlices.push({
       mesh: sliceMesh,
       start: sliceMesh.position.clone(),
+      cleaveMid: sliceMesh.position.clone().add(new THREE.Vector3(0.42, 0.34, 0.08)),
       end: targetWorld,
       targetLocal,
+      slotIdx,
+      slotRotY: slot.rotY,
       isMaki,
+      isDragon,
+      upgradeMode,
+      seared,
       t: 0,
-      dur: 0.42,
-      spinX: (Math.random() - 0.5) * 5.2,
-      spinY: (Math.random() - 0.5) * 4.5,
+      dur: 0.48,
+      spinX: (Math.random() - 0.5) * 4.2,
+      spinZ: -3.2,
     });
   }
 
@@ -1032,41 +1377,52 @@ export class ItamaeKitchenScene {
     this.knifeAnim = 1.0;
     this.knifeAnimType = grand ? 'grand' : 'slice';
     this.bladeFlashLife = 1.0;
-    this.boardRecoil = grand ? 0.08 : 0.045;
-    this.ingredientSquash = 0.65;
-    this.triggerShake(grand ? 0.10 : (perfect ? 0.055 : 0.03), grand ? 0.30 : 0.16);
+    this.bladeFlashMat.color.set(this.comboHeat > 0.65 || grand ? '#ffda78' : '#fff8e2');
+    this.boardRecoil = grand ? 0.095 : 0.055;
+    this.boardRippleLife = 1.0;
+    this.ingredientSquash = 0.78;
+    this.camKick.set(0.08, -0.06, -0.14);
+    this.triggerShake(grand ? 0.11 : (perfect ? 0.062 : 0.032), grand ? 0.30 : 0.16);
 
-    const cutPos = new THREE.Vector3(0.22, 0.42, 0.24);
-    this.spawnSparks(cutPos, grand ? 34 : (perfect ? 22 : 12), grand ? '#fff0a0' : (perfect ? '#ffe484' : '#ffb862'), 1.5);
-    this._detachTopSliceToPlatter(false);
+    const cutPos = new THREE.Vector3(0.24, 0.42, 0.36);
+    const juiceHex = this.currentIngredientType === 'tuna' ? '#ff5266'
+      : (this.currentIngredientType === 'cucumber' ? '#8ef582' : '#ffe480');
+    this.spawnSparks(cutPos, grand ? 36 : (perfect ? 24 : 14), grand ? '#fff2a4' : juiceHex, 1.6, 2.8);
+    this.spawnSparks(cutPos, 10, '#fff9e6', 1.9, 2.0);
+    this._cleaveTopSliceToMichelinPlatter(false);
     if (grand && this.ingredientSegments.length > 0) {
-      this._detachTopSliceToPlatter(false);
+      this._cleaveTopSliceToMichelinPlatter(false);
     }
   }
 
   triggerChopHit(perfect = true) {
     this.knifeAnim = 1.0;
     this.knifeAnimType = 'chop';
-    this.boardRecoil = 0.06;
-    this.ingredientSquash = 0.85;
-    this.triggerShake(perfect ? 0.05 : 0.025, 0.14);
+    this.boardRecoil = 0.075;
+    this.boardRippleLife = 0.85;
+    this.ingredientSquash = 0.95;
+    this.camKick.set(0, -0.09, -0.10);
+    this.triggerShake(perfect ? 0.055 : 0.028, 0.14);
 
-    const cutPos = new THREE.Vector3(0.16, 0.38, 0.24);
-    this.spawnSparks(cutPos, perfect ? 18 : 10, perfect ? '#a8f08a' : '#ffcf78', 1.35);
-    this._detachTopSliceToPlatter(false);
+    const cutPos = new THREE.Vector3(0.18, 0.38, 0.36);
+    this.spawnSparks(cutPos, perfect ? 22 : 12, perfect ? '#a8f68c' : '#ffd278', 1.5, 2.2);
+    this._cleaveTopSliceToMichelinPlatter(false);
   }
 
   triggerSearComplete(perfect = true) {
-    this.boardRecoil = 0.04;
-    this.triggerShake(0.055, 0.18);
-    this.spawnSparks(new THREE.Vector3(0, 0.48, 0.24), perfect ? 26 : 15, '#ffaa38', 1.8);
-    this._detachTopSliceToPlatter(true);
+    this.boardRecoil = 0.045;
+    this.boardRippleLife = 1.0;
+    this.camKick.set(0, 0.06, -0.12);
+    this.triggerShake(0.06, 0.18);
+    this.spawnSparks(new THREE.Vector3(0, 0.48, 0.36), perfect ? 30 : 18, '#ffaa32', 2.0, 2.6);
+    this._cleaveTopSliceToMichelinPlatter(true);
   }
 
   triggerMiss() {
-    this.boardRecoil = 0.07;
-    this.triggerShake(0.068, 0.20);
-    this.spawnSparks(new THREE.Vector3(0, 0.40, 0.24), 10, '#ff6a55', 0.9);
+    this.boardRecoil = 0.08;
+    this.ingredientSquash = 0.65;
+    this.triggerShake(0.075, 0.20);
+    this.spawnSparks(new THREE.Vector3(0, 0.40, 0.36), 12, '#ff6852', 1.0, 1.6);
   }
 
   startEnding(failed = false) {
@@ -1079,24 +1435,21 @@ export class ItamaeKitchenScene {
     this.flameGroup.visible = false;
     this.torchLight.intensity = 0;
 
+    while (this.ingredientAnchor.children.length > 0) {
+      this.ingredientAnchor.remove(this.ingredientAnchor.children[0]);
+    }
+
     if (failed) {
-      // Comical Kitchen Chaos: charred blob + chef knife stuck upright into the Hinoki board!
-      while (this.ingredientAnchor.children.length > 0) {
-        this.ingredientAnchor.remove(this.ingredientAnchor.children[0]);
-      }
       this.charredBlob.visible = true;
       this.signClosed.visible = true;
       this.signMaster.visible = false;
     } else {
-      // Grand Omakase Victory: clear cutting board neatly so the overflowing Sushi Geta Platter is the undisputed hero!
-      while (this.ingredientAnchor.children.length > 0) {
-        this.ingredientAnchor.remove(this.ingredientAnchor.children[0]);
-      }
       this.signMaster.visible = true;
       this.signClosed.visible = false;
-      this.mats.lanternLeft.emissiveIntensity = 1.3;
-      this.mats.lanternRight.emissiveIntensity = 1.3;
-      this.spawnSparks(new THREE.Vector3(0, 0.65, -1.1), 30, '#ffe894', 1.7);
+      this.mats.lanternLeft.emissiveIntensity = 1.38;
+      this.mats.lanternRight.emissiveIntensity = 1.38;
+      this.mats.shoji.emissiveIntensity = 0.92;
+      this.spawnSparks(new THREE.Vector3(0, 0.65, -0.96), 34, '#ffe894', 1.8, 2.6);
     }
   }
 
@@ -1118,47 +1471,44 @@ export class ItamaeKitchenScene {
       return;
     }
 
-    // Bring out the gleaming Brass Aburi Torch smoothly before 'sear' cues!
     this.torchGroup.visible = isSearCue || this.torchPresent > 0.04;
 
-    // Position diegetic golden cut guide right at the active right-edge slice seam!
     const seamX = this.ingredientSegments.length > 0
       ? this.ingredientSegments[this.ingredientSegments.length - 1].position.x - 0.11
-      : 0.18;
+      : 0.20;
 
     this.haloGroup.visible = true;
-    this.haloGroup.position.set(isSearCue ? 0 : seamX, 0.52, 0.24);
+    this.haloGroup.position.set(isSearCue ? 0 : seamX, 0.50, 0.36);
     this.haloGroup.lookAt(this.camera.position);
 
     const t = THREE.MathUtils.clamp(beatsUntil / 1.85, 0, 1);
-    const baseS = cue.type === 'grand' ? 1.45 : 1.05;
-    this.haloOuter.scale.setScalar(isSearing ? baseS * 1.08 : baseS * (1.0 + t * 1.2));
+    const baseS = cue.type === 'grand' ? 1.42 : 1.0;
+    this.haloOuter.scale.setScalar(isSearing ? baseS * 1.08 : baseS * (1.0 + t * 1.18));
     this.haloInner.scale.setScalar(baseS);
 
     if (cue.type === 'slice' || cue.type === 'grand') {
-      this.haloOuterMat.color.set(cue.type === 'grand' ? '#fff3a8' : '#ffe078');
-      this.cutLine.position.set(seamX, 0.42, 0.24);
-      this.cutLineMat.opacity = 0.35 + (1 - t) * 0.62;
+      this.haloOuterMat.color.set(cue.type === 'grand' ? '#fff3a8' : '#ffe278');
+      this.cutLine.position.set(seamX, 0.40, 0.36);
+      this.cutLineMat.opacity = 0.38 + (1 - t) * 0.62;
     } else if (cue.type === 'chop') {
-      this.haloOuterMat.color.set('#a8f288');
+      this.haloOuterMat.color.set('#a2f684');
       this.cutLineMat.opacity = 0;
     } else {
-      this.haloOuterMat.color.set('#ff9e36');
+      this.haloOuterMat.color.set('#ff9c32');
       this.cutLineMat.opacity = 0;
     }
 
-    // Live caramelizing Salmon visual + golden flame progress ring while HOLDING SEAR!
     if (isSearCue && (isSearing || searProgress > 0.01)) {
       this.searAmount = Math.max(this.searAmount, searProgress);
       this.ingredientSegments.forEach((seg) => {
         if (seg.userData.salmonMat) {
           seg.userData.salmonMat.color.lerpColors(
             new THREE.Color('#ffffff'),
-            new THREE.Color('#c87638'),
+            new THREE.Color('#c26e32'),
             this.searAmount
           );
-          seg.userData.salmonMat.emissive.set('#b84b0a');
-          seg.userData.salmonMat.emissiveIntensity = 0.05 + this.searAmount * 0.34;
+          seg.userData.salmonMat.emissive.set('#b84608');
+          seg.userData.salmonMat.emissiveIntensity = 0.06 + this.searAmount * 0.36;
         }
       });
 
@@ -1166,8 +1516,8 @@ export class ItamaeKitchenScene {
       const frac = THREE.MathUtils.clamp(searProgress, 0.02, 1);
       this.searArcMesh.geometry.dispose();
       this.searArcMesh.geometry = new THREE.RingGeometry(
-        0.26 * baseS,
-        0.38 * baseS,
+        0.22 * baseS,
+        0.262 * baseS,
         36,
         1,
         Math.PI / 2,
@@ -1181,45 +1531,63 @@ export class ItamaeKitchenScene {
   update(dt, time, beat, playing, comboHeat = 0, upcomingIsSear = false) {
     this.comboHeat = THREE.MathUtils.lerp(this.comboHeat, comboHeat, Math.min(1, dt * 6));
     this.beatPulse = Math.max(0, this.beatPulse - dt * 4.5);
+    this.camKick.lerp(new THREE.Vector3(), Math.min(1, dt * 11));
 
-    // 1. Hinoki Board Tactile Chop Recoil
+    // 1. Hinoki Board Impact Recoil & Golden Impact Ripple
     this.boardRecoil = THREE.MathUtils.lerp(this.boardRecoil, 0, Math.min(1, dt * 16));
     this.boardGroup.position.y = 0.11 - this.boardRecoil;
 
-    // 2. Ingredient Squash-and-Stretch Bounce
-    if (this.ingredientSquash > 0) {
-      this.ingredientSquash = Math.max(0, this.ingredientSquash - dt * 4.2);
-      const s = Math.sin(this.ingredientSquash * Math.PI * 1.5) * this.ingredientSquash * 0.22;
-      this.ingredientAnchor.scale.set(1 + s * 0.7, 1 - s, 1 + s * 0.7);
+    if (this.boardRippleLife > 0) {
+      this.boardRippleLife = Math.max(0, this.boardRippleLife - dt * 3.8);
+      const u = 1 - this.boardRippleLife;
+      this.boardRipple.scale.setScalar(0.8 + u * 2.6);
+      this.boardRippleMat.opacity = this.boardRippleLife * 0.72;
     } else {
-      const idleBreathe = 1 + this.beatPulse * 0.035;
-      this.ingredientAnchor.scale.set(idleBreathe, 1, idleBreathe);
+      this.boardRippleMat.opacity = 0;
     }
 
-    // 3. Forged Damascus Yanagiba Knife Choreography!
+    if (this.platterRippleLife > 0) {
+      this.platterRippleLife = Math.max(0, this.platterRippleLife - dt * 3.2);
+      const u = 1 - this.platterRippleLife;
+      this.platterRipple.scale.setScalar(0.7 + u * 2.2);
+      this.platterRippleMat.opacity = this.platterRippleLife * 0.65;
+    } else {
+      this.platterRippleMat.opacity = 0;
+    }
+
+    // 2. Dynamic Ingredient Slide-In & Juicy Beat Squash-and-Stretch!
+    this.ingredientSlideIn = THREE.MathUtils.lerp(this.ingredientSlideIn, 0, Math.min(1, dt * 11));
+    this.ingredientAnchor.position.x = -this.ingredientSlideIn * 1.15;
+
+    if (this.ingredientSquash > 0) {
+      this.ingredientSquash = Math.max(0, this.ingredientSquash - dt * 4.4);
+      const s = Math.sin(this.ingredientSquash * Math.PI * 1.5) * this.ingredientSquash * 0.24;
+      this.ingredientAnchor.scale.set(1 + s * 0.7, 1 - s, 1 + s * 0.7);
+    } else {
+      const b = 1 + this.beatPulse * 0.04;
+      this.ingredientAnchor.scale.set(b, 1 + this.beatPulse * 0.02, b);
+    }
+
+    // 3. Kurouchi-Damascus Yanagiba Chef Knife & Razor 3D Slash Arc!
     if (this.endingMode === 'chaos') {
-      // Hilariously stabbed upright on the right flank of the Hinoki board — completely clear of the plaque!
       const wobble = Math.sin(this.endingTime * 18) * 0.16 * Math.exp(-this.endingTime * 2.2);
-      this.knifeGroup.position.set(0.68, 0.72, 0.38);
+      this.knifeGroup.position.set(0.72, 0.70, 0.44);
       this.knifeGroup.rotation.set(0, 0.25, -Math.PI / 2 - 0.16 + wobble);
     } else if (this.knifeAnim > 0) {
-      this.knifeAnim = Math.max(0, this.knifeAnim - dt * (this.knifeAnimType === 'grand' ? 3.2 : 5.2));
-      const p = 1 - this.knifeAnim; // 0 -> 1
+      this.knifeAnim = Math.max(0, this.knifeAnim - dt * (this.knifeAnimType === 'grand' ? 3.2 : 5.6));
+      const p = 1 - this.knifeAnim;
       if (this.knifeAnimType === 'chop') {
-        // Fast vertical culinary chop "TON!" straight down onto board
-        const yArc = 0.34 + Math.sin(p * Math.PI) * 0.65;
-        this.knifeGroup.position.set(0.08, yArc, 0.24);
-        this.knifeGroup.rotation.set(0, -Math.PI / 2, -0.15 + Math.sin(p * Math.PI) * 0.42);
+        const yArc = 0.34 + Math.sin(p * Math.PI) * 0.72;
+        this.knifeGroup.position.set(0.12, yArc, 0.36);
+        this.knifeGroup.rotation.set(0, -Math.PI / 2, -0.14 + Math.sin(p * Math.PI) * 0.48);
       } else {
-        // Sweeping razor horizontal/diagonal Yanagiba pull-slice!
-        const zSweep = THREE.MathUtils.lerp(-0.35, 0.78, p);
+        const zSweep = THREE.MathUtils.lerp(-0.24, 0.88, p);
         const ySweep = 0.34 + Math.sin(p * Math.PI) * 0.28;
         this.knifeGroup.position.set(0.24, ySweep, zSweep);
-        this.knifeGroup.rotation.set(0, -Math.PI / 2 + 0.12, -0.08);
+        this.knifeGroup.rotation.set(0, -Math.PI / 2 + 0.12, -0.06);
       }
     } else {
-      // Poised ready beside cutting board, subtly gleaming with the beat
-      const hover = Math.sin(time * 2.2) * 0.02 + this.beatPulse * 0.03;
+      const hover = Math.sin(time * 2.2) * 0.018 + this.beatPulse * 0.03;
       this.knifeGroup.position.lerp(
         new THREE.Vector3(this.knifeIdlePos.x, this.knifeIdlePos.y + hover, this.knifeIdlePos.z),
         Math.min(1, dt * 10)
@@ -1229,32 +1597,31 @@ export class ItamaeKitchenScene {
       this.knifeGroup.rotation.z = THREE.MathUtils.lerp(this.knifeGroup.rotation.z, this.knifeIdleRot.z, Math.min(1, dt * 10));
     }
 
-    // Razor Silver-Gold Crescent Blade Flash
     if (this.bladeFlashLife > 0) {
-      this.bladeFlashLife = Math.max(0, this.bladeFlashLife - dt * 6.5);
-      this.bladeFlashMat.opacity = this.bladeFlashLife * 0.92;
-      this.bladeFlash.scale.setScalar(1.0 + (1 - this.bladeFlashLife) * 0.35);
+      this.bladeFlashLife = Math.max(0, this.bladeFlashLife - dt * 7.2);
+      this.bladeFlashMat.opacity = this.bladeFlashLife * 0.68;
+      this.bladeFlash.scale.setScalar(0.95 + (1 - this.bladeFlashLife) * 0.35);
     } else {
       this.bladeFlashMat.opacity = 0;
     }
 
-    // 4. Brass Aburi Flame Torch Glide & Roaring Flame Cone!
+    // 4. Downward-Aimed Brass Aburi Culinary Torch!
     const targetTorch = (playing && (upcomingIsSear || this.torchActive)) ? 1 : 0;
-    this.torchPresent = THREE.MathUtils.lerp(this.torchPresent, targetTorch, Math.min(1, dt * 7));
+    this.torchPresent = THREE.MathUtils.lerp(this.torchPresent, targetTorch, Math.min(1, dt * 7.5));
     if (this.torchPresent > 0.02) {
       this.torchGroup.visible = true;
       this.torchGroup.position.set(
-        THREE.MathUtils.lerp(2.1, 0.72, this.torchPresent),
-        THREE.MathUtils.lerp(1.4, 0.92, this.torchPresent),
-        0.34
+        THREE.MathUtils.lerp(2.15, 0.68, this.torchPresent),
+        THREE.MathUtils.lerp(1.45, 0.90, this.torchPresent),
+        0.44
       );
       this.flameGroup.visible = this.torchActive;
       if (this.torchActive) {
-        const flicker = 0.88 + Math.sin(time * 48) * 0.14 + Math.random() * 0.10;
+        const flicker = 0.88 + Math.sin(time * 52) * 0.14 + Math.random() * 0.10;
         this.flameGroup.scale.set(1.0, flicker, 1.0);
-        this.torchLight.intensity = 2.8 + flicker * 1.4;
-        if (Math.random() < dt * 28) {
-          this.spawnSparks(new THREE.Vector3((Math.random() - 0.5) * 0.3, 0.42, 0.24), 2, '#ffaa32', 1.4);
+        this.torchLight.intensity = 3.2 + flicker * 1.4;
+        if (Math.random() < dt * 32) {
+          this.spawnSparks(new THREE.Vector3((Math.random() - 0.5) * 0.32, 0.40, 0.36), 2, '#ffaa2e', 1.6, 1.8);
         }
       } else {
         this.torchLight.intensity = THREE.MathUtils.lerp(this.torchLight.intensity, 0, Math.min(1, dt * 12));
@@ -1265,70 +1632,89 @@ export class ItamaeKitchenScene {
       this.torchLight.intensity = 0;
     }
 
-    // 5. Flying Cut Sushi Slices -> Parabolic Physics Arc onto the Wooden Geta Platter!
+    // 5. Two-Stage Physical Cleave -> Graceful Arc onto Curated Black-Slate Michelin Platter!
     for (let i = this.flyingSlices.length - 1; i >= 0; i--) {
       const f = this.flyingSlices[i];
       f.t += dt / f.dur;
       if (f.t >= 1) {
-        // Land cleanly onto the Sushi Geta Platter in tidy Michelin orientation!
         this.scene.remove(f.mesh);
-        f.mesh.position.copy(f.targetLocal);
-        f.mesh.scale.setScalar(0.76);
-        if (f.isMaki) {
-          // Stand Cucumber Maki cylinder cleanly upright centered on platter so emerald spiral faces UP!
-          f.mesh.rotation.set(0, 0, 0);
-          if (f.mesh.children[0]) {
-            f.mesh.children[0].rotation.z = 0;
-            f.mesh.children[0].position.y = 0.11;
+        if (f.upgradeMode && this.platedSlots[f.slotIdx]) {
+          // Upgrade existing curated slot with latest luxury piece OR garnish with Ikura & 24K Gold Leaf!
+          if (this.currentIngredientType === 'dragon' || f.seared) {
+            this.platterGroup.remove(this.platedSlots[f.slotIdx]);
+            this._placeIntoSlot(f);
+          } else {
+            this._garnishPlatedPiece(this.platedSlots[f.slotIdx], f.seared);
           }
         } else {
-          // Place Nigiri/Tamago/Dragon cleanly angled side-by-side!
-          f.mesh.rotation.set(0, 0.24, 0);
+          this._placeIntoSlot(f);
         }
-        this.platterGroup.add(f.mesh);
-        this.platedPieces.push(f.mesh);
+        this.platterRipple.position.set(f.targetLocal.x, f.targetLocal.y + 0.015, f.targetLocal.z);
+        this.platterRippleLife = 1.0;
+        this.spawnSparks(f.end.clone().add(new THREE.Vector3(0, 0.1, 0)), 8, '#ffe68c', 0.9, 1.2);
         this.flyingSlices.splice(i, 1);
         continue;
       }
-      const u = f.t;
-      f.mesh.position.lerpVectors(f.start, f.end, u);
-      f.mesh.position.y += Math.sin(u * Math.PI) * 1.15; // crisp juicy parabolic pop!
-      f.mesh.rotation.x += f.spinX * dt;
-      f.mesh.rotation.y += f.spinY * dt;
+
+      // Phase A (0..0.28): Crisp rightward-upward cleave separation off the blade!
+      // Phase B (0.28..1.0): Graceful parabolic swoop onto the Black-Slate Michelin Platter!
+      if (f.t < 0.28) {
+        const u = f.t / 0.28;
+        f.mesh.position.lerpVectors(f.start, f.cleaveMid, 1 - Math.pow(1 - u, 2));
+        f.mesh.rotation.z += f.spinZ * dt;
+      } else {
+        const u = (f.t - 0.28) / 0.72;
+        f.mesh.position.lerpVectors(f.cleaveMid, f.end, u);
+        f.mesh.position.y += Math.sin(u * Math.PI) * 0.92;
+        f.mesh.rotation.x += f.spinX * dt;
+      }
     }
 
-    // 6. Izakaya Paper Lantern Gentle Breeze Sway & Warm Flicker
-    const sway = Math.sin(time * 1.35) * 0.065;
+    // 6. Lantern Sway & Warm Shoji Backlight Pulse
+    const sway = Math.sin(time * 1.35) * 0.06;
     this.lanternL.rotation.z = sway;
     this.lanternR.rotation.z = -sway * 0.85;
-    this.lanternLight.intensity = 1.75 + Math.sin(time * 5.8) * 0.12 + this.comboHeat * 0.45;
+    this.lanternLight.intensity = 1.85 + Math.sin(time * 5.8) * 0.12 + this.comboHeat * 0.55;
 
-    // 7. Ending Reveal Animations (Victory Platter Showcase vs Kitchen Chaos!)
+    // 7. Drifting Cherry Blossom Sakura & 24K Gold-Leaf Petals in Fever / Victory!
+    const showSakura = this.comboHeat > 0.35 || this.endingMode === 'victory';
+    for (let i = 0; i < this.sakuraPetals.length; i++) {
+      const p = this.sakuraPetals[i];
+      p.mesh.visible = showSakura;
+      if (!showSakura) continue;
+      p.y -= p.vy * dt;
+      if (p.y < 0.05) p.y = 2.6 + Math.random() * 0.6;
+      p.mesh.position.set(p.x + Math.sin(time * 1.6 + p.phase) * 0.24, p.y, p.z);
+      p.mesh.rotation.set(time * 1.8 + p.phase, time * 1.2, p.phase);
+    }
+
+    // 8. Ending Reveal Animations (Showcase Curated Black-Slate Michelin Platter!)
     if (this.endingMode) {
       this.endingTime += dt;
       const pop = THREE.MathUtils.clamp(this.endingTime * 4.2, 0, 1);
       const bounce = 1 + Math.sin(pop * Math.PI) * 0.12;
       if (this.endingMode === 'victory') {
         this.signMaster.scale.setScalar(pop * bounce);
-        this.signMaster.rotation.z = Math.sin(time * 2.5) * 0.025;
-        if (Math.random() < dt * 16) {
+        this.signMaster.rotation.z = Math.sin(time * 2.4) * 0.022;
+        if (Math.random() < dt * 14) {
           this.spawnSparks(
-            new THREE.Vector3((Math.random() - 0.5) * 2.2, 1.8, -0.8),
+            new THREE.Vector3((Math.random() - 0.5) * 2.1, 1.55, -0.96),
             2,
             Math.random() > 0.35 ? '#ffe682' : '#ff944d',
-            0.3
+            0.3,
+            1.4
           );
         }
       } else {
         this.signClosed.scale.setScalar(pop * bounce);
-        this.signClosed.rotation.z = -0.06 + Math.sin(time * 4.5) * 0.025;
+        this.signClosed.rotation.z = -0.05 + Math.sin(time * 4.2) * 0.022;
         if (Math.random() < dt * 10) {
-          this.spawnSparks(new THREE.Vector3(-0.22, 0.52, 0.24), 1, '#58504b', 0.9);
+          this.spawnSparks(new THREE.Vector3(-0.24, 0.52, 0.36), 1, '#58504b', 0.9, 0.8);
         }
       }
     }
 
-    // 8. Smooth Camera Motion & Impact Shake
+    // 9. Cinematic Camera Motion, Micro-Kick & Shake
     let sx = 0;
     let sy = 0;
     if (this.shakeTime > 0) {
@@ -1338,35 +1724,39 @@ export class ItamaeKitchenScene {
       sy = (Math.random() - 0.5) * f;
     }
     const targetPos = this.endingMode === 'victory'
-      ? new THREE.Vector3(0, this.baseCamPos.y * 0.72, this.baseCamPos.z * 0.76 - 0.55)
+      ? new THREE.Vector3(0, this.baseCamPos.y * 0.72, this.baseCamPos.z * 0.76 - 0.65)
       : this.baseCamPos;
     const targetLook = this.endingMode === 'victory'
-      ? new THREE.Vector3(0, 0.52, -1.18)
+      ? new THREE.Vector3(0, 0.56, -0.98)
       : this.baseLookAt;
 
     const breatheX = Math.sin(time * 0.6) * 0.07;
     const bumpZ = this.beatPulse * 0.06;
     this.camera.position.lerp(
-      new THREE.Vector3(targetPos.x + breatheX + sx, targetPos.y + sy, targetPos.z - bumpZ),
-      Math.min(1, dt * 6)
+      new THREE.Vector3(
+        targetPos.x + breatheX + sx + this.camKick.x,
+        targetPos.y + sy + this.camKick.y,
+        targetPos.z - bumpZ + this.camKick.z
+      ),
+      Math.min(1, dt * 7)
     );
     this.camera.lookAt(targetLook);
 
-    // 9. Matcha Teacup Rising Steam Puffs
+    // 10. Soft Silky Ivory Matcha Tea Steam
     for (let i = 0; i < this.steamPuffs.length; i++) {
       const s = this.steamPuffs[i];
       s.phase = (s.phase + dt * 0.28) % 1;
       s.sprite.position.set(
-        1.00 + s.xOff + Math.sin(time * 1.4 + i) * 0.06,
-        0.38 + s.phase * 0.95,
-        -0.82
+        1.16 + s.xOff + Math.sin(time * 1.4 + i) * 0.05,
+        0.38 + s.phase * 0.92,
+        -0.52
       );
       const fade = Math.sin(s.phase * Math.PI);
-      s.sprite.material.opacity = fade * 0.15;
-      s.sprite.scale.setScalar(0.18 + s.phase * 0.36);
+      s.sprite.material.opacity = fade * 0.14;
+      s.sprite.scale.setScalar(0.18 + s.phase * 0.34);
     }
 
-    // 10. Burst Sparks & Gold-Leaf Particles
+    // 11. Burst Culinary Droplets & Golden Sparks
     let pDirty = false;
     for (let i = 0; i < this.particles.length; i++) {
       const p = this.particles[i];
@@ -1378,7 +1768,7 @@ export class ItamaeKitchenScene {
         this.pPos[i * 3 + 1] = -999;
         continue;
       }
-      p.vy -= 3.2 * dt;
+      p.vy -= 3.6 * dt;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       p.z += p.vz * dt;
@@ -1394,5 +1784,24 @@ export class ItamaeKitchenScene {
       this.burstPoints.geometry.attributes.position.needsUpdate = true;
       this.burstPoints.geometry.attributes.color.needsUpdate = true;
     }
+  }
+
+  _placeIntoSlot(f) {
+    f.mesh.position.copy(f.targetLocal);
+    f.mesh.scale.setScalar(0.84);
+    if (f.isMaki) {
+      f.mesh.rotation.set(0, 0, 0);
+      if (f.mesh.children[0]) {
+        f.mesh.children[0].rotation.z = 0;
+        f.mesh.children[0].position.y = 0.105;
+      }
+    } else if (f.isDragon) {
+      // Turn circular Dragon Roll cross-section STRAIGHT toward the viewer with avocado + Ikura + 24K gold leaf crowning the top!
+      f.mesh.rotation.set(0, Math.PI / 2 + f.slotRotY, 0);
+    } else {
+      f.mesh.rotation.set(0, f.slotRotY, 0);
+    }
+    this.platterGroup.add(f.mesh);
+    this.platedSlots[f.slotIdx] = f.mesh;
   }
 }
