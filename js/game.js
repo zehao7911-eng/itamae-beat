@@ -1,8 +1,8 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { createItamaeTextures } from './textures.js?v=25';
-import { ITAMAE_TRACKS, ItamaeAudio } from './audio.js?v=25';
-import { ItamaePostFX } from './postfx.js?v=25';
-import { ItamaeKitchenScene } from './kitchen.js?v=25';
+import { createItamaeTextures } from './textures.js?v=26';
+import { ITAMAE_TRACKS, ItamaeAudio } from './audio.js?v=26';
+import { ItamaePostFX } from './postfx.js?v=26';
+import { ItamaeKitchenScene } from './kitchen.js?v=26';
 
 const IS_MOBILE = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || window.innerWidth <= 520;
 const MAX_DPR = IS_MOBILE ? 1.25 : 1.5;
@@ -35,6 +35,9 @@ const btnStartEl = document.getElementById('btn-start');
 const padSliceEl = document.getElementById('pad-slice');
 const padChopEl = document.getElementById('pad-chop');
 const padSearEl = document.getElementById('pad-sear');
+const padSliceFill = padSliceEl.querySelector('.pad-fill');
+const padChopFill = padChopEl.querySelector('.pad-fill');
+const padSearFill = padSearEl.querySelector('.pad-fill');
 
 const revealRankEl = document.getElementById('reveal-rank');
 const revealHeadingEl = document.getElementById('reveal-heading');
@@ -312,9 +315,12 @@ function finishGame() {
   courseToastEl.classList.remove('show');
   hudStreakEl.classList.remove('show');
   cueBannerEl.className = '';
-  padSliceEl.classList.remove('cue-ready', 'cue-hot', 'pressed');
-  padChopEl.classList.remove('cue-ready', 'cue-hot', 'pressed');
-  padSearEl.classList.remove('cue-ready', 'cue-hot', 'pressed');
+  padSliceEl.classList.remove('cue-ready', 'cue-hot', 'cue-dim', 'pressed');
+  padChopEl.classList.remove('cue-ready', 'cue-hot', 'cue-dim', 'pressed');
+  padSearEl.classList.remove('cue-ready', 'cue-hot', 'cue-dim', 'pressed');
+  padSliceFill.style.width = '0%';
+  padChopFill.style.width = '0%';
+  padSearFill.style.width = '0%';
 
   const total = Math.max(1, events.length);
   const acc = Math.round((hits / total) * 100);
@@ -466,7 +472,165 @@ function spawnFloatingPts(x, y, text, color) {
   floatingPts.push({ x, y, text, color, life: 1.0 });
 }
 
-function draw2DFX(dt) {
+// Crystal-Clear Projected Retina On-Sushi Gesture Guide (SWIPE arrows / TAP bounce / HOLD gauge!)
+function drawOnSushiCueGuide(cue, beat, isSearing, searFrac, elapsedSec) {
+  if (!cue || state !== 'play') return;
+  const beatsUntil = cue.beat - beat;
+  if (beatsUntil > 2.35 && !isSearing) return;
+
+  const isSear = cue.type === 'sear';
+  const anchor = kitchen.getCueScreenAnchor(isSear);
+  const cx = THREE.MathUtils.clamp(anchor.nx * stageW, 74, stageW - 74);
+  const cy = THREE.MathUtils.clamp(anchor.ny * stageH, 165, stageH - 165);
+
+  const approach = THREE.MathUtils.clamp(beatsUntil / 2.0, 0, 1);
+  const inStrike = isSearing || beatsUntil <= 0.72;
+  const baseR = cue.type === 'grand' ? 48 : 38;
+  const outerR = baseR + approach * 54;
+
+  fxCtx.save();
+
+  // 1. GESTURE-SPECIFIC ANIMATED ACTION GRAPHIC RIGHT OVER THE SUSHI!
+  if (cue.type === 'slice' || cue.type === 'grand') {
+    const lineHalf = cue.type === 'grand' ? 92 : 76;
+    const tilt = -0.24; // Crisp dynamic diagonal katana cut angle!
+    const dx = Math.cos(tilt) * lineHalf;
+    const dy = Math.sin(tilt) * lineHalf;
+
+    // Glowing dashed cut trajectory path across the fish
+    fxCtx.save();
+    fxCtx.strokeStyle = inStrike ? 'rgba(255, 246, 176, 0.96)' : 'rgba(255, 212, 102, 0.78)';
+    fxCtx.lineWidth = inStrike ? 4.5 : 3.2;
+    fxCtx.setLineDash([10, 7]);
+    fxCtx.lineDashOffset = -elapsedSec * 72;
+    fxCtx.beginPath();
+    fxCtx.moveTo(cx - dx, cy - dy);
+    fxCtx.lineTo(cx + dx, cy + dy);
+    fxCtx.stroke();
+    fxCtx.setLineDash([]);
+
+    // 3 Animated Sweeping Chevron Arrows (>>>) racing across the cut line!
+    for (let i = 0; i < 3; i++) {
+      const phase = ((elapsedSec * 1.9 + i * 0.33) % 1) * 2 - 1; // -1 -> +1 along line
+      const ax = cx + dx * phase * 0.85;
+      const ay = cy + dy * phase * 0.85;
+      const alpha = Math.sin(((phase + 1) * 0.5) * Math.PI);
+      fxCtx.save();
+      fxCtx.translate(ax, ay);
+      fxCtx.rotate(tilt);
+      fxCtx.strokeStyle = inStrike ? `rgba(255, 255, 240, ${alpha})` : `rgba(255, 226, 122, ${alpha * 0.95})`;
+      fxCtx.lineWidth = 3.8;
+      fxCtx.lineCap = 'round';
+      fxCtx.lineJoin = 'round';
+      fxCtx.beginPath();
+      fxCtx.moveTo(-7, -10);
+      fxCtx.lineTo(6, 0);
+      fxCtx.lineTo(-7, 10);
+      fxCtx.stroke();
+      fxCtx.restore();
+    }
+    fxCtx.restore();
+  } else if (cue.type === 'chop') {
+    // Bouncing Emerald Downward Impact Arrows (vv) pointing STRAIGHT onto the sushi!
+    const bounce = Math.abs(Math.sin(elapsedSec * 9.5)) * 12;
+    fxCtx.save();
+    fxCtx.strokeStyle = inStrike ? '#e6ffcf' : '#96f67e';
+    fxCtx.lineWidth = 4.2;
+    fxCtx.lineCap = 'round';
+    fxCtx.lineJoin = 'round';
+    [0, 13].forEach((offY) => {
+      const ay = cy - baseR - 26 - bounce + offY;
+      fxCtx.beginPath();
+      fxCtx.moveTo(cx - 12, ay - 8);
+      fxCtx.lineTo(cx, ay + 4);
+      fxCtx.lineTo(cx + 12, ay - 8);
+      fxCtx.stroke();
+    });
+    fxCtx.restore();
+  } else if (isSear) {
+    // Pulsing Fiery Amber Radial Hold Meter!
+    const pulse = Math.sin(elapsedSec * 10) * 4;
+    fxCtx.strokeStyle = 'rgba(255, 148, 36, 0.32)';
+    fxCtx.lineWidth = 10;
+    fxCtx.beginPath();
+    fxCtx.arc(cx, cy, baseR + 4 + (isSearing ? pulse * 0.4 : 0), 0, Math.PI * 2);
+    fxCtx.stroke();
+
+    if (isSearing || searFrac > 0.01) {
+      fxCtx.strokeStyle = '#ffbc42';
+      fxCtx.lineWidth = 9;
+      fxCtx.lineCap = 'round';
+      fxCtx.beginPath();
+      fxCtx.arc(cx, cy, baseR + 4, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.03, searFrac));
+      fxCtx.stroke();
+    }
+  }
+
+  // 2. RAZOR-CRISP CONTRACTING TIMING RING + INNER STRIKE TARGET RING!
+  const ringCol = cue.type === 'chop' ? '#9cf682' : (isSear ? '#ffad38' : '#ffe278');
+  const hotCol = cue.type === 'chop' ? '#eaffdc' : (isSear ? '#fff0b8' : '#fff9dc');
+
+  // Target inner ring (bold glow when inside strike window!)
+  fxCtx.strokeStyle = inStrike ? hotCol : 'rgba(255, 250, 232, 0.85)';
+  fxCtx.lineWidth = inStrike ? 4.5 : 2.6;
+  fxCtx.beginPath();
+  fxCtx.arc(cx, cy, baseR, 0, Math.PI * 2);
+  fxCtx.stroke();
+
+  if (!isSearing) {
+    // Contracting approach ring
+    fxCtx.strokeStyle = inStrike ? hotCol : ringCol;
+    fxCtx.lineWidth = inStrike ? 5.0 : 3.2;
+    fxCtx.beginPath();
+    fxCtx.arc(cx, cy, Math.max(baseR, outerR), 0, Math.PI * 2);
+    fxCtx.stroke();
+  }
+
+  // 3. UNMISTAKABLE ON-SUSHI FLOATING ACTION BADGE (No need to look away from the board!)
+  let badgeText = '';
+  let badgeBg = 'rgba(138, 22, 24, 0.94)';
+  let badgeBorder = '#ffe278';
+  if (cue.type === 'grand') {
+    badgeText = inStrike ? '★ SLICE NOW! ★' : '⇄ SWIPE GRAND!';
+    badgeBg = 'rgba(168, 18, 30, 0.96)';
+    badgeBorder = '#fff2a4';
+  } else if (cue.type === 'slice') {
+    badgeText = inStrike ? '⚡ SWIPE NOW!' : '⇄ SWIPE';
+  } else if (cue.type === 'chop') {
+    badgeText = inStrike ? '⬇ TAP NOW!' : '⬇ TAP';
+    badgeBg = 'rgba(22, 96, 40, 0.94)';
+    badgeBorder = '#a8f88e';
+  } else {
+    badgeText = isSearing
+      ? `▲ HOLD ${Math.round(searFrac * 100)}%`
+      : (inStrike ? '▲ HOLD NOW!' : '▲ HOLD SEAR');
+    badgeBg = 'rgba(166, 68, 12, 0.95)';
+    badgeBorder = '#ffcf68';
+  }
+
+  const py = cy + baseR + 22;
+  fxCtx.font = '900 12.5px "Segoe UI", system-ui, sans-serif';
+  const tw = fxCtx.measureText(badgeText).width;
+  const pw = tw + 22;
+  const ph = 24;
+
+  fxCtx.fillStyle = badgeBg;
+  fxCtx.strokeStyle = inStrike ? '#ffffff' : badgeBorder;
+  fxCtx.lineWidth = inStrike ? 2.2 : 1.6;
+  fxCtx.beginPath();
+  fxCtx.roundRect(cx - pw * 0.5, py - ph * 0.5, pw, ph, 999);
+  fxCtx.fill();
+  fxCtx.stroke();
+
+  fxCtx.fillStyle = '#fffcf0';
+  fxCtx.textAlign = 'center';
+  fxCtx.textBaseline = 'middle';
+  fxCtx.fillText(badgeText, cx, py + 0.5);
+
+  fxCtx.restore();
+}
+
+function draw2DFX(dt, cue = null, beat = 0, isSearing = false, searFrac = 0, elapsedSec = 0) {
   fxCtx.clearRect(0, 0, stageW, stageH);
 
   // Subtle Instant Screen Hit/Miss Flash
@@ -475,6 +639,9 @@ function draw2DFX(dt) {
     fxCtx.fillRect(0, 0, stageW, stageH);
     screenFlashAlpha = Math.max(0, screenFlashAlpha - dt * 1.45);
   }
+
+  // Projected Retina On-Sushi Gesture Guides!
+  drawOnSushiCueGuide(cue, beat, isSearing, searFrac, elapsedSec);
 
   // Silver-Gold (or Crimson-Gold Fever!) Damascus Slash Trail!
   for (let i = slashPoints.length - 1; i >= 0; i--) {
@@ -801,23 +968,45 @@ function tick(now) {
       }
     }
 
-    // Active Cue Banner & Two-Stage Thumb-Pad Glow (cue-ready telegraph -> cue-hot exact strike window!)
+    // Active Cue Banner & High-Clarity Thumb-Pad Highlights (dims inactive pads + live countdown bar + NOW! pop!)
     activeCue = activeSearEvent || (eventIdx < events.length ? events[eventIdx] : null);
-    padSliceEl.classList.remove('cue-ready', 'cue-hot');
-    padChopEl.classList.remove('cue-ready', 'cue-hot');
-    padSearEl.classList.remove('cue-ready', 'cue-hot');
+    padSliceEl.classList.remove('cue-ready', 'cue-hot', 'cue-dim');
+    padChopEl.classList.remove('cue-ready', 'cue-hot', 'cue-dim');
+    padSearEl.classList.remove('cue-ready', 'cue-hot', 'cue-dim');
+    padSliceFill.style.width = '0%';
+    padChopFill.style.width = '0%';
+    padSearFill.style.width = '0%';
 
-    if (activeCue && (activeCue.beat - beat <= 2.4 || activeCue === activeSearEvent)) {
+    if (activeCue && (activeCue.beat - beat <= 2.35 || activeCue === activeSearEvent)) {
       upcomingIsSear = activeCue.type === 'sear';
-      cueTextEl.textContent = getDefaultCueText(activeCue);
-      cueIconEl.textContent = activeCue.type === 'chop' ? '●' : (activeCue.type === 'sear' ? '▲' : '⚡');
-      cueBannerEl.className = `show cue-${activeCue.type}`;
-
       const inStrikeWin = activeCue === activeSearEvent || (activeCue.beat - beat <= 0.72);
+      const fillPct = activeCue === activeSearEvent
+        ? Math.round(searFrac * 100)
+        : Math.round(THREE.MathUtils.clamp(1 - (activeCue.beat - beat) / 2.2, 0, 1) * 100);
+
+      cueTextEl.textContent = inStrikeWin && activeCue !== activeSearEvent
+        ? `${getDefaultCueText(activeCue)} · NOW!`
+        : getDefaultCueText(activeCue);
+      cueIconEl.textContent = activeCue.type === 'chop' ? '⬇' : (activeCue.type === 'sear' ? '▲' : '⇄');
+      cueBannerEl.className = `show cue-${activeCue.type}${inStrikeWin ? ' cue-hot-banner' : ''}`;
+
       const cls = inStrikeWin ? 'cue-hot' : 'cue-ready';
-      if (activeCue.type === 'chop') padChopEl.classList.add(cls);
-      else if (activeCue.type === 'sear') padSearEl.classList.add(cls);
-      else padSliceEl.classList.add(cls);
+      if (activeCue.type === 'chop') {
+        padChopEl.classList.add(cls);
+        padChopFill.style.width = `${fillPct}%`;
+        padSliceEl.classList.add('cue-dim');
+        padSearEl.classList.add('cue-dim');
+      } else if (activeCue.type === 'sear') {
+        padSearEl.classList.add(cls);
+        padSearFill.style.width = `${fillPct}%`;
+        padSliceEl.classList.add('cue-dim');
+        padChopEl.classList.add('cue-dim');
+      } else {
+        padSliceEl.classList.add(cls);
+        padSliceFill.style.width = `${fillPct}%`;
+        padChopEl.classList.add('cue-dim');
+        padSearEl.classList.add('cue-dim');
+      }
     } else {
       cueBannerEl.className = '';
     }
@@ -862,7 +1051,7 @@ function tick(now) {
     ? THREE.MathUtils.clamp((streak - 4) / 8, 0, 1)
     : (state === 'reveal' && kitchen.endingMode === 'victory' ? 0.55 : 0);
   postFX.render(kitchen.scene, kitchen.camera, fever, adaptiveReduced);
-  draw2DFX(dt);
+  draw2DFX(dt, activeCue, beat, isHoldingSear && !!activeSearEvent, searFrac, elapsedSec);
 }
 
 requestAnimationFrame(tick);
