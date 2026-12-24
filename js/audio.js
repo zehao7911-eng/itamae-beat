@@ -22,26 +22,26 @@ export const ITAMAE_TRACKS = [
     course2Beat: 24, // Aburi Flame Torch + Salmon & Toro arrive!
     course3Beat: 48, // Golden Omakase Frenzy + Gold-Leaf Festival!
     events: [
-      // COURSE 1: CRISP CUCUMBER MAKI & GOLDEN TAMAGO
+      // COURSE 1: CRISP CUCUMBER MAKI, GOLDEN TAMAGO & EBI SHRIMP!
       { beat: 6, type: 'slice', ingredient: 'cucumber', label: 'SWIPE · SLICE MAKI!' },
       { beat: 8, type: 'slice', ingredient: 'cucumber' },
       { beat: 10, type: 'chop', ingredient: 'cucumber', label: 'TAP · CHOP TON!' },
       { beat: 13, type: 'slice', ingredient: 'tamago', label: 'SWIPE · SLICE TAMAGO!' },
       { beat: 15, type: 'slice', ingredient: 'tamago' },
-      { beat: 17, type: 'chop', ingredient: 'tamago' },
-      { beat: 20, type: 'slice', ingredient: 'tuna' },
+      { beat: 17, type: 'chop', ingredient: 'ebi', label: 'TAP · EBI SHRIMP!' },
+      { beat: 20, type: 'slice', ingredient: 'tuna', label: 'SWIPE · BLUEFIN TUNA!' },
       { beat: 22, type: 'chop', ingredient: 'tuna' },
       // COURSE 2: KING SALMON & ABURI TORCH SEARING!
       { beat: 27, type: 'slice', ingredient: 'salmon', label: 'SWIPE · KING SALMON!' },
       { beat: 29, type: 'slice', ingredient: 'salmon' },
       { beat: 32, type: 'sear', ingredient: 'salmon', dur: 2, label: 'HOLD · ABURI TORCH!' },
-      { beat: 37, type: 'chop', ingredient: 'tuna' },
+      { beat: 37, type: 'chop', ingredient: 'ebi' },
       { beat: 39, type: 'slice', ingredient: 'tuna' },
       { beat: 42, type: 'sear', ingredient: 'salmon', dur: 2 },
       { beat: 46, type: 'slice', ingredient: 'salmon' },
       // COURSE 3: MASTER OMAKASE FRENZY -> GOLDEN DRAGON FINALE!
       { beat: 51, type: 'slice', ingredient: 'salmon' },
-      { beat: 52.5, type: 'chop', ingredient: 'salmon' },
+      { beat: 52.5, type: 'chop', ingredient: 'ebi' },
       { beat: 54.5, type: 'slice', ingredient: 'tuna' },
       { beat: 56, type: 'chop', ingredient: 'tuna' },
       { beat: 59, type: 'sear', ingredient: 'salmon', dur: 2.5, label: 'HOLD · GOLDEN SEAR!' },
