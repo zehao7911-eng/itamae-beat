@@ -1,8 +1,8 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { createItamaeTextures } from './textures.js';
-import { ITAMAE_TRACKS, ItamaeAudio } from './audio.js';
-import { ItamaePostFX } from './postfx.js';
-import { ItamaeKitchenScene } from './kitchen.js';
+import { createItamaeTextures } from './textures.js?v=25';
+import { ITAMAE_TRACKS, ItamaeAudio } from './audio.js?v=25';
+import { ItamaePostFX } from './postfx.js?v=25';
+import { ItamaeKitchenScene } from './kitchen.js?v=25';
 
 const IS_MOBILE = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || window.innerWidth <= 520;
 const MAX_DPR = IS_MOBILE ? 1.25 : 1.5;
@@ -106,6 +106,10 @@ let currentCourse = 1;
 let lastWholeBeat = -1;
 let judgeTimer = 0;
 let toastTimer = 0;
+let hitstopTimer = 0; // Crisp 38ms arcade action hitstop on Perfect / Grand slices (audio never drifts!)
+let screenFlashAlpha = 0;
+let screenFlashColor = '255, 240, 190';
+let streakPopTimer = 0;
 
 // Aburi Flame Sear Hold State
 let isHoldingSear = false;
@@ -113,7 +117,7 @@ let activeSearEvent = null;
 let searHeldTime = 0;
 let searRequiredTime = 1;
 
-// Pointer Swipe & Razor Katana 2D Trail FX
+// Pointer Swipe & Razor Katana 2D Trail + Flying Sparks + Floating Score Popups
 let pointerDown = false;
 let pointerStartX = 0;
 let pointerStartY = 0;
@@ -121,6 +125,8 @@ let pointerStartTime = 0;
 let swipeConsumed = false;
 const slashPoints = [];
 const burstRings = [];
+const fxSparks = [];
+const floatingPts = [];
 
 function setBodyState(next) {
   state = next;
@@ -162,12 +168,13 @@ function updateScoreUI() {
 
 function getDefaultCueText(ev) {
   if (ev.label) return ev.label;
-  if (ev.type === 'chop') return 'TAP · CHOP TON!';
+  if (ev.type === 'chop') return ev.ingredient === 'ebi' ? 'TAP · EBI SHRIMP!' : 'TAP · CHOP TON!';
   if (ev.type === 'sear') return 'HOLD · ABURI SEAR!';
   if (ev.type === 'grand') return 'SWIPE · GRAND CUT!';
   if (ev.ingredient === 'salmon') return 'SWIPE · SLICE SALMON!';
   if (ev.ingredient === 'tuna') return 'SWIPE · SLICE TUNA!';
   if (ev.ingredient === 'tamago') return 'SWIPE · SLICE TAMAGO!';
+  if (ev.ingredient === 'ebi') return 'SWIPE · EBI SHRIMP!';
   if (ev.ingredient === 'dragon') return 'SWIPE · DRAGON ROLL!';
   return 'SWIPE · SLICE MAKI!';
 }
@@ -225,29 +232,55 @@ function registerHit(ev, quality) {
 
   const mult = Math.min(4, 1 + Math.floor(streak / 4));
   const basePts = ev.type === 'grand' ? 650 : (ev.type === 'sear' ? 380 : 260);
-  score += Math.round((isPerfect ? basePts : basePts * 0.68) * mult);
+  const gained = Math.round((isPerfect ? basePts : basePts * 0.68) * mult);
+  score += gained;
+  streakPopTimer = 0.22;
+  hudStreakEl.classList.add('pop');
   updateScoreUI();
 
+  const fxX = stageW * 0.54;
+  const fxY = stageH * 0.58;
+
   if (ev.type === 'grand') {
+    hitstopTimer = 0.068;
+    triggerScreenFlash('255, 242, 180', 0.26);
     showJudge('GRAND MASTER CUT!', 'perfect');
     audio.playGrandCut();
     kitchen.triggerSliceHit(true, true);
-    addBurstRing(stageW * 0.52, stageH * 0.56, '#fff0a4');
+    addBurstRing(fxX, fxY, '#fff2a4', 86);
+    spawn2DSparks(fxX, fxY, 26, '#ffe888');
+    spawnFloatingPts(fxX, fxY - 26, `+${gained} ★`, '#fff2a0');
   } else if (ev.type === 'slice') {
+    if (isPerfect) {
+      hitstopTimer = 0.036;
+      triggerScreenFlash('255, 244, 206', 0.14);
+    }
     showJudge(isPerfect ? 'RAZOR SLICE!' : 'CLEAN SLICE', isPerfect ? 'perfect' : 'good');
     audio.playSliceHit(isPerfect);
     kitchen.triggerSliceHit(isPerfect, false);
-    addBurstRing(stageW * 0.54, stageH * 0.58, '#ffe280');
+    addBurstRing(fxX, fxY, isPerfect ? '#ffe682' : '#ffcf80', isPerfect ? 72 : 54);
+    spawn2DSparks(fxX, fxY, isPerfect ? 16 : 9, isPerfect ? '#ffe278' : '#ffb866');
+    spawnFloatingPts(fxX, fxY - 22, `+${gained}`, isPerfect ? '#ffe98a' : '#c6f4b4');
   } else if (ev.type === 'chop') {
+    if (isPerfect) {
+      hitstopTimer = 0.028;
+      triggerScreenFlash('220, 255, 196', 0.11);
+    }
     showJudge(isPerfect ? 'CRISP TON!' : 'GOOD CHOP', isPerfect ? 'perfect' : 'good');
     audio.playChopHit(isPerfect);
     kitchen.triggerChopHit(isPerfect);
-    addBurstRing(stageW * 0.50, stageH * 0.58, '#a6f088');
+    addBurstRing(stageW * 0.50, fxY, '#a6f488', isPerfect ? 66 : 50);
+    spawn2DSparks(stageW * 0.50, fxY, isPerfect ? 14 : 8, '#a6f488');
+    spawnFloatingPts(stageW * 0.50, fxY - 22, `+${gained}`, '#b8f79e');
   } else {
+    hitstopTimer = 0.032;
+    triggerScreenFlash('255, 182, 86', 0.16);
     showJudge(isPerfect ? 'GOLDEN ABURI!' : 'GOOD SEAR', isPerfect ? 'perfect' : 'good');
     audio.playSearComplete(isPerfect);
     kitchen.triggerSearComplete(isPerfect);
-    addBurstRing(stageW * 0.50, stageH * 0.56, '#ff9d38');
+    addBurstRing(stageW * 0.50, fxY - 12, '#ff9d38', 76);
+    spawn2DSparks(stageW * 0.50, fxY - 12, 18, '#ffae3c');
+    spawnFloatingPts(stageW * 0.50, fxY - 30, `+${gained}`, '#ffc970');
   }
 
   advanceEventIdx();
@@ -260,6 +293,7 @@ function registerMiss(ev, msg = 'MISS') {
   }
   misses++;
   streak = 0;
+  triggerScreenFlash('230, 52, 42', 0.18);
   updateScoreUI();
   showJudge(msg, 'miss');
   audio.playMiss();
@@ -403,20 +437,52 @@ function endHoldSear() {
   }
 }
 
-// 2D Blazing Silver-Gold Katana Blade Slash & Impact Rings on #fx-canvas
-function addBurstRing(x, y, color) {
-  burstRings.push({ x, y, r: 12, alpha: 0.96, color });
+// 2D Blazing Silver-Gold Katana Blade Slash, Directional Sparks, Floating Score Callouts & Screen Flash!
+function triggerScreenFlash(rgb, alpha) {
+  screenFlashColor = rgb;
+  screenFlashAlpha = Math.max(screenFlashAlpha, alpha);
+}
+
+function addBurstRing(x, y, color, maxR = 68) {
+  burstRings.push({ x, y, r: 10, maxR, alpha: 0.96, color });
+}
+
+function spawn2DSparks(x, y, count = 14, color = '#ffe278') {
+  for (let i = 0; i < count; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const spd = 110 + Math.random() * 260;
+    fxSparks.push({
+      x, y,
+      vx: Math.cos(a) * spd,
+      vy: Math.sin(a) * spd - 45,
+      len: 10 + Math.random() * 14,
+      life: 1.0,
+      color,
+    });
+  }
+}
+
+function spawnFloatingPts(x, y, text, color) {
+  floatingPts.push({ x, y, text, color, life: 1.0 });
 }
 
 function draw2DFX(dt) {
   fxCtx.clearRect(0, 0, stageW, stageH);
 
-  // Silver-Gold Damascus Slash Trail!
+  // Subtle Instant Screen Hit/Miss Flash
+  if (screenFlashAlpha > 0.005) {
+    fxCtx.fillStyle = `rgba(${screenFlashColor}, ${screenFlashAlpha})`;
+    fxCtx.fillRect(0, 0, stageW, stageH);
+    screenFlashAlpha = Math.max(0, screenFlashAlpha - dt * 1.45);
+  }
+
+  // Silver-Gold (or Crimson-Gold Fever!) Damascus Slash Trail!
   for (let i = slashPoints.length - 1; i >= 0; i--) {
-    slashPoints[i].life -= dt * 4.4;
+    slashPoints[i].life -= dt * 4.2;
     if (slashPoints[i].life <= 0) slashPoints.splice(i, 1);
   }
   if (slashPoints.length >= 2) {
+    const inFever = streak >= 4;
     fxCtx.save();
     fxCtx.lineCap = 'round';
     fxCtx.lineJoin = 'round';
@@ -424,16 +490,15 @@ function draw2DFX(dt) {
       const p0 = slashPoints[i - 1];
       const p1 = slashPoints[i];
       const a = Math.max(0, Math.min(p0.life, p1.life));
-      // Outer golden glow
-      fxCtx.strokeStyle = `rgba(255, 206, 102, ${a * 0.55})`;
-      fxCtx.lineWidth = Math.max(2, a * 13);
+      fxCtx.strokeStyle = inFever ? `rgba(255, 92, 54, ${a * 0.65})` : `rgba(255, 206, 102, ${a * 0.62})`;
+      fxCtx.lineWidth = Math.max(2.5, a * 16);
       fxCtx.beginPath();
       fxCtx.moveTo(p0.x, p0.y);
       fxCtx.lineTo(p1.x, p1.y);
       fxCtx.stroke();
-      // Razor white-silver steel core
-      fxCtx.strokeStyle = `rgba(255, 253, 245, ${a * 0.96})`;
-      fxCtx.lineWidth = Math.max(1.2, a * 4.2);
+
+      fxCtx.strokeStyle = `rgba(255, 254, 246, ${a * 0.98})`;
+      fxCtx.lineWidth = Math.max(1.5, a * 5.2);
       fxCtx.beginPath();
       fxCtx.moveTo(p0.x, p0.y);
       fxCtx.lineTo(p1.x, p1.y);
@@ -442,10 +507,11 @@ function draw2DFX(dt) {
     fxCtx.restore();
   }
 
+  // Crisp Expanding Hit Shockwave Rings
   for (let i = burstRings.length - 1; i >= 0; i--) {
     const b = burstRings[i];
-    b.r += dt * 175;
-    b.alpha -= dt * 2.6;
+    b.r += dt * 210;
+    b.alpha -= dt * 2.8;
     if (b.alpha <= 0) {
       burstRings.splice(i, 1);
       continue;
@@ -453,10 +519,57 @@ function draw2DFX(dt) {
     fxCtx.save();
     fxCtx.globalAlpha = b.alpha;
     fxCtx.strokeStyle = b.color;
-    fxCtx.lineWidth = 3.2;
+    fxCtx.lineWidth = 3.6;
     fxCtx.beginPath();
     fxCtx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
     fxCtx.stroke();
+    fxCtx.restore();
+  }
+
+  // Directional Velocity-Aligned Blade Sparks!
+  for (let i = fxSparks.length - 1; i >= 0; i--) {
+    const s = fxSparks[i];
+    s.life -= dt * 3.1;
+    if (s.life <= 0) {
+      fxSparks.splice(i, 1);
+      continue;
+    }
+    s.vy += 420 * dt;
+    s.x += s.vx * dt;
+    s.y += s.vy * dt;
+    const speed = Math.hypot(s.vx, s.vy) || 1;
+    const dx = (s.vx / speed) * s.len * s.life;
+    const dy = (s.vy / speed) * s.len * s.life;
+    fxCtx.save();
+    fxCtx.globalAlpha = s.life;
+    fxCtx.strokeStyle = s.color;
+    fxCtx.lineWidth = 2.6;
+    fxCtx.lineCap = 'round';
+    fxCtx.beginPath();
+    fxCtx.moveTo(s.x, s.y);
+    fxCtx.lineTo(s.x - dx, s.y - dy);
+    fxCtx.stroke();
+    fxCtx.restore();
+  }
+
+  // Floating Crispy Score Callouts (+520!)
+  for (let i = floatingPts.length - 1; i >= 0; i--) {
+    const f = floatingPts[i];
+    f.life -= dt * 1.65;
+    if (f.life <= 0) {
+      floatingPts.splice(i, 1);
+      continue;
+    }
+    f.y -= dt * 52;
+    fxCtx.save();
+    fxCtx.globalAlpha = Math.min(1, f.life * 1.4);
+    fxCtx.font = '900 18px "Segoe UI", system-ui, sans-serif';
+    fxCtx.textAlign = 'center';
+    fxCtx.strokeStyle = 'rgba(20, 10, 6, 0.88)';
+    fxCtx.lineWidth = 4;
+    fxCtx.strokeText(f.text, f.x, f.y);
+    fxCtx.fillStyle = f.color;
+    fxCtx.fillText(f.text, f.x, f.y);
     fxCtx.restore();
   }
 }
@@ -726,8 +839,19 @@ function tick(now) {
     toastTimer -= dt;
     if (toastTimer <= 0) courseToastEl.classList.remove('show');
   }
+  if (streakPopTimer > 0) {
+    streakPopTimer -= dt;
+    if (streakPopTimer <= 0) hudStreakEl.classList.remove('pop');
+  }
 
-  kitchen.update(dt, elapsedSec, beat, state === 'play', comboHeat, upcomingIsSear);
+  // Crisp Arcade Action Hitstop (freezes 3D motion ~36ms on Perfect / Grand slices without drifting audio!)
+  let visualDt = dt;
+  if (hitstopTimer > 0) {
+    hitstopTimer -= dt;
+    visualDt = dt * 0.08;
+  }
+
+  kitchen.update(visualDt, elapsedSec, beat, state === 'play', comboHeat, upcomingIsSear);
 
   frameCount++;
   if (frameCount % 2 === 0) {
