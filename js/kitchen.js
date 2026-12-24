@@ -1453,20 +1453,36 @@ export class ItamaeKitchenScene {
     }
   }
 
+  // Project the exact active 3D sushi cut target into normalized 0..1 screen coords for crisp Retina 2D gesture cues!
+  getCueScreenAnchor(isSear = false) {
+    const seamX = isSear
+      ? 0
+      : (this.ingredientSegments.length > 0
+          ? this.ingredientSegments[this.ingredientSegments.length - 1].position.x - 0.08
+          : 0.20);
+    const v = new THREE.Vector3(seamX, 0.44, 0.36);
+    v.project(this.camera);
+    return {
+      nx: (v.x * 0.5 + 0.5),
+      ny: (-v.y * 0.5 + 0.5),
+    };
+  }
+
   updateCueVisual(cue, currentBeat, isSearing = false, searProgress = 0) {
     this.torchActive = isSearing;
 
+    // 3D halo meshes stay hidden now — replaced by razor-sharp Retina 2D vector gesture guides on #fx-canvas!
+    this.haloGroup.visible = false;
+    this.searArcMesh.visible = false;
+
     if (this.endingMode || !cue) {
-      this.haloGroup.visible = false;
       this.cutLineMat.opacity = 0;
-      this.searArcMesh.visible = false;
       return;
     }
 
     const beatsUntil = cue.beat - currentBeat;
     const isSearCue = cue.type === 'sear';
     if (beatsUntil > 2.4 && !isSearing) {
-      this.haloGroup.visible = false;
       this.cutLineMat.opacity = 0;
       return;
     }
@@ -1474,27 +1490,15 @@ export class ItamaeKitchenScene {
     this.torchGroup.visible = isSearCue || this.torchPresent > 0.04;
 
     const seamX = this.ingredientSegments.length > 0
-      ? this.ingredientSegments[this.ingredientSegments.length - 1].position.x - 0.11
+      ? this.ingredientSegments[this.ingredientSegments.length - 1].position.x - 0.10
       : 0.20;
 
-    this.haloGroup.visible = true;
-    this.haloGroup.position.set(isSearCue ? 0 : seamX, 0.50, 0.36);
-    this.haloGroup.lookAt(this.camera.position);
-
     const t = THREE.MathUtils.clamp(beatsUntil / 1.85, 0, 1);
-    const baseS = cue.type === 'grand' ? 1.42 : 1.0;
-    this.haloOuter.scale.setScalar(isSearing ? baseS * 1.08 : baseS * (1.0 + t * 1.18));
-    this.haloInner.scale.setScalar(baseS);
 
     if (cue.type === 'slice' || cue.type === 'grand') {
-      this.haloOuterMat.color.set(cue.type === 'grand' ? '#fff3a8' : '#ffe278');
       this.cutLine.position.set(seamX, 0.40, 0.36);
-      this.cutLineMat.opacity = 0.38 + (1 - t) * 0.62;
-    } else if (cue.type === 'chop') {
-      this.haloOuterMat.color.set('#a2f684');
-      this.cutLineMat.opacity = 0;
+      this.cutLineMat.opacity = 0.45 + (1 - t) * 0.55;
     } else {
-      this.haloOuterMat.color.set('#ff9c32');
       this.cutLineMat.opacity = 0;
     }
 
@@ -1511,20 +1515,6 @@ export class ItamaeKitchenScene {
           seg.userData.salmonMat.emissiveIntensity = 0.06 + this.searAmount * 0.36;
         }
       });
-
-      this.searArcMesh.visible = true;
-      const frac = THREE.MathUtils.clamp(searProgress, 0.02, 1);
-      this.searArcMesh.geometry.dispose();
-      this.searArcMesh.geometry = new THREE.RingGeometry(
-        0.22 * baseS,
-        0.262 * baseS,
-        36,
-        1,
-        Math.PI / 2,
-        frac * Math.PI * 2
-      );
-    } else {
-      this.searArcMesh.visible = false;
     }
   }
 
